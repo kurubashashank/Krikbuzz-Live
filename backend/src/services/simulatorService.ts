@@ -1,0 +1,404 @@
+import { env } from '../config/env';
+import { Ball, IBall } from '../models/Ball';
+import { Match } from '../models/Match';
+import { logger } from '../utils/logger';
+import { deterministicBallCommentary, generateBallCommentary } from './aiService';
+import {
+  DeliveryInput,
+  formatBallLabel,
+  formatOvers,
+  generateRandomDelivery,
+  isLegalDelivery,
+  shouldRotateStrikeOnDelivery,
+} from './cricketEngine';
+import { buildFreshMatchState } from './matchSeed';
+import { scoreCompletedOver } from './predictionService';
+import { WsBallPayload, wsManager } from './wsManager';
+
+class SimulatorService {
+  private timer: NodeJS.Timeout | null = null;
+  private isTicking = false;
+  private started = false;
+
+  public start(): void {
+    if (this.started) return;
+    this.started = true;
+
+    const intervalMs = Math.max(1000, env.SIMULATOR_INTERVAL_MS);
+    this.timer = setInterval(() => {
+      void this.tick('demo');
+    }, intervalMs);
+
+    logger.info('Automatic ball simulator started', { intervalMs });
+  }
+
+  public stop(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.started = false;
+    logger.info('Automatic ball simulator stopped');
+  }
+
+  public isRunning(): boolean {
+    return this.started;
+  }
+
+  public async tick(matchId = 'demo', forcedDelivery?: DeliveryInput): Promise<IBall | null> {
+    if (this.isTicking) return null;
+    this.isTicking = true;
+
+    try {
+      const match = await Match.findOne({ matchId });
+      if (!match) return null;
+      if (match.simulatorPaused && !forcedDelivery) return null;
+
+      // Handle match completed -> start a fresh cycle automatically
+      if (match.status === 'completed') {
+        const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1);
+        await Match.updateOne({ matchId }, { $set: fresh });
+        await Ball.deleteMany({ matchId }); // Keep demo match clean per cycle while preserving lastSeq
+        wsManager.broadcastEvent(matchId, { type: 'match_reset', cycleNumber: match.cycleNumber + 1 });
+        return null;
+      }
+
+      // Handle innings break -> start 2nd innings
+      if (match.status === 'innings_break') {
+        const newBattingIndex = match.battingTeamIndex === 0 ? 1 : 0;
+        const newBowlingIndex = match.bowlingTeamIndex === 0 ? 1 : 0;
+        const batTeam = match.teams[newBattingIndex];
+        const bowlTeam = match.teams[newBowlingIndex];
+
+        match.innings = 2;
+        match.battingTeamIndex = newBattingIndex;
+        match.bowlingTeamIndex = newBowlingIndex;
+        match.status = 'live';
+        match.currentScore = 0;
+        match.currentWickets = 0;
+        match.legalBalls = 0;
+        match.currentOver = 0;
+        match.extras = { wides: 0, noBalls: 0, byes: 0, legByes: 0, total: 0 };
+        match.striker = batTeam.players[0];
+        match.nonStriker = batTeam.players[1];
+        match.bowler = bowlTeam.bowlingOrder[0];
+        match.nextBatsmanIndex = 2;
+        match.nextBowlerIndex = 1;
+        match.partnership = {
+          runs: 0,
+          balls: 0,
+          batsman1: batTeam.players[0],
+          batsman2: batTeam.players[1],
+        };
+        match.batsmanStats = [
+          { name: batTeam.players[0], runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+          { name: batTeam.players[1], runs: 0, balls: 0, fours: 0, sixes: 0, out: false },
+        ];
+        match.bowlerStats = [{ name: bowlTeam.bowlingOrder[0], legalBalls: 0, runs: 0, wickets: 0 }];
+        match.fallOfWickets = [];
+        match.recentBalls = [];
+        await match.save();
+
+        wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+        return null;
+      }
+
+      // Atomically allocate next unique sequence number
+      const seqDoc = await Match.findOneAndUpdate(
+        { matchId },
+        { $inc: { lastSeq: 1 } },
+        { new: true }
+      );
+      if (!seqDoc) return null;
+      const seq = seqDoc.lastSeq;
+      match.lastSeq = seq;
+
+      const delivery = forcedDelivery || generateRandomDelivery(match.innings, match.currentWickets);
+      const legal = isLegalDelivery(delivery.extraType);
+      const totalBallRuns = delivery.batRuns + delivery.extras;
+
+      const overNumber = Math.floor(match.legalBalls / 6);
+      const ballNumber = (match.legalBalls % 6) + 1;
+
+      const currentBatsman = match.striker;
+      const currentBowler = match.bowler;
+
+      const initialCommentary = deterministicBallCommentary({
+        innings: match.innings,
+        over: overNumber,
+        ball: ballNumber,
+        runs: totalBallRuns,
+        batRuns: delivery.batRuns,
+        extras: delivery.extras,
+        extraType: delivery.extraType,
+        wicket: delivery.wicket,
+        wicketType: delivery.wicketType,
+        batsman: currentBatsman,
+        bowler: currentBowler,
+      });
+
+      const ballDoc = await Ball.create({
+        matchId,
+        innings: match.innings,
+        seq,
+        over: overNumber,
+        ball: ballNumber,
+        isLegal: legal,
+        runs: totalBallRuns,
+        batRuns: delivery.batRuns,
+        extras: delivery.extras,
+        extraType: delivery.extraType,
+        wicket: delivery.wicket,
+        wicketType: delivery.wicketType,
+        batsman: currentBatsman,
+        bowler: currentBowler,
+        commentary: initialCommentary,
+        timestamp: new Date(),
+      });
+
+      // Update match scoreboard state
+      match.currentScore += totalBallRuns;
+      if (legal) {
+        match.legalBalls += 1;
+      }
+
+      // Extras accounting
+      if (delivery.extraType === 'wide') match.extras.wides += delivery.extras;
+      if (delivery.extraType === 'no_ball') match.extras.noBalls += delivery.extras;
+      if (delivery.extraType === 'bye') match.extras.byes += delivery.extras;
+      if (delivery.extraType === 'leg_bye') match.extras.legByes += delivery.extras;
+      match.extras.total += delivery.extras;
+
+      // Batsman stats (wides don't count as balls faced)
+      let batStat = match.batsmanStats.find((b) => b.name === currentBatsman);
+      if (!batStat) {
+        batStat = { name: currentBatsman, runs: 0, balls: 0, fours: 0, sixes: 0, out: false };
+        match.batsmanStats.push(batStat);
+      }
+      if (delivery.extraType !== 'wide') {
+        batStat.balls += 1;
+      }
+      batStat.runs += delivery.batRuns;
+      if (delivery.batRuns === 4) batStat.fours += 1;
+      if (delivery.batRuns === 6) batStat.sixes += 1;
+
+      // Bowler stats (byes/leg-byes don't count against bowler runs)
+      let bowlStat = match.bowlerStats.find((b) => b.name === currentBowler);
+      if (!bowlStat) {
+        bowlStat = { name: currentBowler, legalBalls: 0, runs: 0, wickets: 0 };
+        match.bowlerStats.push(bowlStat);
+      }
+      if (legal) bowlStat.legalBalls += 1;
+      if (delivery.extraType !== 'bye' && delivery.extraType !== 'leg_bye') {
+        bowlStat.runs += totalBallRuns;
+      }
+
+      // Partnership
+      match.partnership.runs += totalBallRuns;
+      if (delivery.extraType !== 'wide') {
+        match.partnership.balls += 1;
+      }
+
+      // Recent balls (keep last 12)
+      match.recentBalls.push({
+        seq,
+        over: overNumber,
+        ball: ballNumber,
+        runs: totalBallRuns,
+        wicket: delivery.wicket,
+        extraType: delivery.extraType,
+        label: formatBallLabel({
+          runs: totalBallRuns,
+          batRuns: delivery.batRuns,
+          extras: delivery.extras,
+          extraType: delivery.extraType,
+          wicket: delivery.wicket,
+        }),
+      });
+      if (match.recentBalls.length > 12) {
+        match.recentBalls = match.recentBalls.slice(-12);
+      }
+
+      // Wicket handling
+      if (delivery.wicket) {
+        match.currentWickets += 1;
+        batStat.out = true;
+        batStat.dismissalText = `${delivery.wicketType || 'out'} b ${currentBowler}`;
+        if (delivery.wicketType !== 'run_out') {
+          bowlStat.wickets += 1;
+        }
+        match.fallOfWickets.push({
+          wicketNumber: match.currentWickets,
+          runs: match.currentScore,
+          overs: formatOvers(match.legalBalls),
+          batsman: currentBatsman,
+          bowler: currentBowler,
+          wicketType: delivery.wicketType || 'out',
+        });
+
+        const battingTeam = match.teams[match.battingTeamIndex];
+        if (match.currentWickets < 10 && match.nextBatsmanIndex < battingTeam.players.length) {
+          const incoming = battingTeam.players[match.nextBatsmanIndex];
+          match.nextBatsmanIndex += 1;
+          match.striker = incoming;
+          match.batsmanStats.push({
+            name: incoming,
+            runs: 0,
+            balls: 0,
+            fours: 0,
+            sixes: 0,
+            out: false,
+          });
+          match.partnership = {
+            runs: 0,
+            balls: 0,
+            batsman1: incoming,
+            batsman2: match.nonStriker,
+          };
+        }
+      } else if (shouldRotateStrikeOnDelivery(delivery)) {
+        const temp = match.striker;
+        match.striker = match.nonStriker;
+        match.nonStriker = temp;
+      }
+
+      // Over completion check
+      const prevOver = match.currentOver;
+      match.currentOver = Math.floor(match.legalBalls / 6);
+      const overJustCompleted = legal && match.legalBalls > 0 && match.legalBalls % 6 === 0;
+
+      if (overJustCompleted) {
+        // Rotate strike at end of over
+        const temp = match.striker;
+        match.striker = match.nonStriker;
+        match.nonStriker = temp;
+
+        // Rotate bowler
+        const bowlingTeam = match.teams[match.bowlingTeamIndex];
+        const nextBowler =
+          bowlingTeam.bowlingOrder[match.nextBowlerIndex % bowlingTeam.bowlingOrder.length];
+        match.nextBowlerIndex += 1;
+        match.bowler = nextBowler;
+        if (!match.bowlerStats.find((b) => b.name === nextBowler)) {
+          match.bowlerStats.push({ name: nextBowler, legalBalls: 0, runs: 0, wickets: 0 });
+        }
+      }
+
+      // Innings / Match completion check
+      const maxBalls = match.totalOvers * 6;
+      const allOut = match.currentWickets >= 10;
+      const oversDone = match.legalBalls >= maxBalls;
+
+      if (match.innings === 1 && (allOut || oversDone)) {
+        const batTeam = match.teams[match.battingTeamIndex];
+        match.target = match.currentScore + 1;
+        match.innings1Summary = {
+          teamName: batTeam.name,
+          shortName: batTeam.shortName,
+          score: match.currentScore,
+          wickets: match.currentWickets,
+          overs: formatOvers(match.legalBalls),
+          legalBalls: match.legalBalls,
+        };
+        match.status = 'innings_break';
+      } else if (match.innings === 2) {
+        const target = match.target ?? 0;
+        if (match.currentScore >= target) {
+          const chasingTeam = match.teams[match.battingTeamIndex];
+          match.status = 'completed';
+          match.resultText = `${chasingTeam.name} won by ${10 - match.currentWickets} wicket(s)`;
+        } else if (allOut || oversDone) {
+          const defendingTeam = match.teams[match.bowlingTeamIndex];
+          if (match.currentScore === target - 1) {
+            match.resultText = 'Match Tied';
+          } else {
+            match.resultText = `${defendingTeam.name} won by ${target - 1 - match.currentScore} run(s)`;
+          }
+          match.status = 'completed';
+        }
+      }
+
+      await match.save();
+
+      // Score predictions if an over just completed
+      if (overJustCompleted) {
+        await scoreCompletedOver(matchId, ballDoc.innings, prevOver);
+      }
+
+      // Broadcast ball immediately via WebSocket (never wait for AI)
+      const wsPayload: WsBallPayload = {
+        type: 'ball',
+        seq: ballDoc.seq,
+        data: {
+          innings: ballDoc.innings,
+          over: ballDoc.over,
+          ball: ballDoc.ball,
+          isLegal: ballDoc.isLegal,
+          runs: ballDoc.runs,
+          batRuns: ballDoc.batRuns,
+          extras: ballDoc.extras,
+          extraType: ballDoc.extraType,
+          wicket: ballDoc.wicket,
+          wicketType: ballDoc.wicketType,
+          batsman: ballDoc.batsman,
+          bowler: ballDoc.bowler,
+          commentary: ballDoc.commentary,
+          timestamp: ballDoc.timestamp.toISOString(),
+        },
+      };
+      wsManager.broadcastBall(matchId, wsPayload);
+      wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+
+      // Asynchronous AI commentary enrichment (non-blocking)
+      void this.enrichBallCommentary(matchId, ballDoc._id.toString(), ballDoc);
+
+      return ballDoc;
+    } catch (err) {
+      logger.error('Simulator tick error', {
+        matchId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return null;
+    } finally {
+      this.isTicking = false;
+    }
+  }
+
+  private async enrichBallCommentary(
+    matchId: string,
+    ballId: string,
+    ball: IBall
+  ): Promise<void> {
+    try {
+      const aiCommentary = await generateBallCommentary({
+        innings: ball.innings,
+        over: ball.over,
+        ball: ball.ball,
+        runs: ball.runs,
+        batRuns: ball.batRuns,
+        extras: ball.extras,
+        extraType: ball.extraType,
+        wicket: ball.wicket,
+        wicketType: ball.wicketType,
+        batsman: ball.batsman,
+        bowler: ball.bowler,
+      });
+
+      if (aiCommentary && aiCommentary !== ball.commentary) {
+        await Ball.updateOne({ _id: ballId }, { $set: { commentary: aiCommentary } });
+        wsManager.broadcastEvent(matchId, {
+          type: 'commentary',
+          seq: ball.seq,
+          data: { commentary: aiCommentary },
+        });
+      }
+    } catch (err) {
+      logger.warn('Async commentary enrichment failed', {
+        seq: ball.seq,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+}
+
+export const simulatorService = new SimulatorService();

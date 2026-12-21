@@ -1,0 +1,289 @@
+import React, { useMemo, useState } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
+import { Play, Pause, RotateCcw, Zap } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { useAppStore } from '../store/useAppStore';
+import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
+
+export const LiveMatchPage: React.FC = () => {
+  const match = useAppStore((s) => s.match);
+  const balls = useAppStore((s) => s.balls);
+  const user = useAppStore((s) => s.user);
+  const addToast = useAppStore((s) => s.addToast);
+  const [adminBusy, setAdminBusy] = useState(false);
+
+  const overChartData = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const b of balls) {
+      if (match && b.innings !== match.innings) continue;
+      map.set(b.over, (map.get(b.over) || 0) + b.runs);
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([over, runs]) => ({ over: `Ov ${over + 1}`, runs }));
+  }, [balls, match]);
+
+  const handleAdminAction = async (action: 'tick' | 'pause' | 'resume' | 'reset') => {
+    setAdminBusy(true);
+    try {
+      await apiRequest('/api/matches/demo/simulate', {
+        method: 'POST',
+        body: JSON.stringify({ action }),
+      });
+      addToast('success', `Simulator action "${action}" executed`);
+    } catch (err) {
+      addToast('error', err instanceof Error ? err.message : 'Simulator command failed');
+    } finally {
+      setAdminBusy(false);
+    }
+  };
+
+  if (!match) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="h-44 rounded-2xl bg-navy-800/70" />
+        <div className="h-64 rounded-2xl bg-navy-800/70" />
+      </div>
+    );
+  }
+
+  const strikerStat = match.batsmanStats.find((b) => b.name === match.striker);
+  const nonStrikerStat = match.batsmanStats.find((b) => b.name === match.nonStriker);
+  const currentBowlerStat = match.bowlerStats.find((b) => b.name === match.bowler);
+
+  const timelineBalls = [...balls].reverse();
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-white">{match.title}</h1>
+          <p className="text-xs text-slate-400">
+            Live Ball-by-Ball Commentary & Real-Time Telemetry
+          </p>
+        </div>
+
+        {user?.role === 'admin' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              disabled={adminBusy}
+              onClick={() => handleAdminAction('tick')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-xs px-3 py-2 transition disabled:opacity-50"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              Next Ball
+            </button>
+            <button
+              disabled={adminBusy}
+              onClick={() => handleAdminAction(match.simulatorPaused ? 'resume' : 'pause')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-navy-800 border border-white/10 text-slate-200 hover:text-white text-xs font-semibold px-3 py-2 transition"
+            >
+              {match.simulatorPaused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+              {match.simulatorPaused ? 'Resume' : 'Pause'}
+            </button>
+            <button
+              disabled={adminBusy}
+              onClick={() => handleAdminAction('reset')}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 hover:bg-rose-500/25 text-xs font-semibold px-3 py-2 transition"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Cycle
+            </button>
+          </div>
+        )}
+      </div>
+
+      <ScoreboardCard match={match} />
+
+      {/* Active Batters & Bowler */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2 glass-card rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-3">
+            Batters at the Crease
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-slate-400">
+                  <th className="pb-2 font-medium">Batter</th>
+                  <th className="pb-2 font-medium text-right">R</th>
+                  <th className="pb-2 font-medium text-right">B</th>
+                  <th className="pb-2 font-medium text-right">4s</th>
+                  <th className="pb-2 font-medium text-right">6s</th>
+                  <th className="pb-2 font-medium text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {[strikerStat, nonStrikerStat].filter(Boolean).map((b) => {
+                  const isStriker = b!.name === match.striker;
+                  const sr = b!.balls > 0 ? ((b!.runs / b!.balls) * 100).toFixed(1) : '0.0';
+                  return (
+                    <tr key={b!.name} className="text-slate-100">
+                      <td className="py-2.5 font-semibold">
+                        {b!.name}
+                        {isStriker && (
+                          <span className="ml-1.5 text-electric-400 font-bold">*</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right font-mono font-bold text-white">{b!.runs}</td>
+                      <td className="py-2.5 text-right font-mono text-slate-300">{b!.balls}</td>
+                      <td className="py-2.5 text-right font-mono text-slate-300">{b!.fours}</td>
+                      <td className="py-2.5 text-right font-mono text-slate-300">{b!.sixes}</td>
+                      <td className="py-2.5 text-right font-mono text-slate-400">{sr}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-3">
+              Current Bowler
+            </h2>
+            {currentBowlerStat ? (
+              <div className="space-y-3">
+                <div className="text-lg font-bold text-white">{currentBowlerStat.name}</div>
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-xl bg-navy-900/70 p-2.5 border border-white/5">
+                    <div className="text-[10px] text-slate-400 uppercase">Overs</div>
+                    <div className="font-mono font-bold text-white">
+                      {formatOversDisplay(currentBowlerStat.legalBalls)}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-navy-900/70 p-2.5 border border-white/5">
+                    <div className="text-[10px] text-slate-400 uppercase">Runs</div>
+                    <div className="font-mono font-bold text-white">{currentBowlerStat.runs}</div>
+                  </div>
+                  <div className="rounded-xl bg-navy-900/70 p-2.5 border border-white/5">
+                    <div className="text-[10px] text-slate-400 uppercase">Wkts</div>
+                    <div className="font-mono font-bold text-electric-400">
+                      {currentBowlerStat.wickets}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-400">No bowler active</p>
+            )}
+          </div>
+          <div className="mt-4 pt-3 border-t border-white/10 text-xs text-slate-400 flex justify-between">
+            <span>Extras: {match.extras.total}</span>
+            <span className="font-mono">
+              Wd {match.extras.wides} • Nb {match.extras.noBalls} • B {match.extras.byes} • Lb{' '}
+              {match.extras.legByes}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Over-by-Over Runs Chart & Fall of Wickets */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-4">
+            Runs Per Over
+          </h2>
+          {overChartData.length === 0 ? (
+            <div className="h-44 flex items-center justify-center text-xs text-slate-400">
+              Chart populates as overs are bowled...
+            </div>
+          ) : (
+            <div className="h-48 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={overChartData}>
+                  <XAxis dataKey="over" stroke="#64748b" fontSize={11} />
+                  <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0E1629',
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      borderRadius: '10px',
+                      color: '#f8fafc',
+                      fontSize: '12px',
+                    }}
+                  />
+                  <Bar dataKey="runs" fill="#00E676" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="glass-card rounded-2xl p-5">
+          <h2 className="text-sm font-bold text-slate-300 uppercase tracking-wider mb-3">
+            Fall of Wickets
+          </h2>
+          {match.fallOfWickets.length === 0 ? (
+            <div className="h-44 flex items-center justify-center text-xs text-slate-400">
+              No wickets fallen yet in this innings.
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {match.fallOfWickets.map((fow) => (
+                <div
+                  key={fow.wicketNumber}
+                  className="rounded-xl bg-navy-900/70 border border-white/5 px-3 py-2 text-xs"
+                >
+                  <span className="font-mono font-bold text-rose-400">
+                    {fow.runs}/{fow.wicketNumber}
+                  </span>{' '}
+                  <span className="text-slate-200 font-semibold">{fow.batsman}</span>{' '}
+                  <span className="text-slate-400">({fow.overs} ov)</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Ball-by-Ball Commentary Timeline */}
+      <div className="glass-card rounded-2xl p-5">
+        <h2 className="text-base font-bold text-white mb-4">Ball-by-Ball Commentary</h2>
+        {timelineBalls.length === 0 ? (
+          <p className="text-sm text-slate-400 py-8 text-center">
+            Waiting for live deliveries from the simulator...
+          </p>
+        ) : (
+          <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
+            {timelineBalls.map((b) => (
+              <div
+                key={b.seq}
+                className="flex items-start gap-3.5 rounded-xl bg-navy-900/75 border border-white/5 p-3.5"
+              >
+                <div className="flex flex-col items-center shrink-0 gap-1">
+                  <span className="font-mono text-xs font-bold text-slate-300">
+                    {b.over}.{b.ball}
+                  </span>
+                  <span
+                    className={`inline-flex h-7 min-w-[28px] px-1.5 items-center justify-center rounded-full text-xs font-mono font-extrabold ${
+                      b.wicket
+                        ? 'bg-rose-500 text-white'
+                        : b.batRuns === 6
+                        ? 'bg-electric-500 text-navy-950'
+                        : b.batRuns === 4
+                        ? 'bg-sky-500 text-navy-950'
+                        : 'bg-navy-800 text-slate-300 border border-white/10'
+                    }`}
+                  >
+                    {b.wicket ? 'W' : b.extraType ? `${b.runs}E` : b.runs}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-300">
+                      {b.bowler} to {b.batsman}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-500">#{b.seq}</span>
+                  </div>
+                  <p className="text-sm text-slate-100 mt-1 leading-relaxed">{b.commentary}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

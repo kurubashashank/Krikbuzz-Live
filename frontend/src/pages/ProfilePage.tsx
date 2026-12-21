@@ -1,0 +1,117 @@
+import React from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { LogOut, Shield, Trophy, Target, User as UserIcon } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { useAppStore } from '../store/useAppStore';
+
+interface MeResponse {
+  user: {
+    _id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
+  stats: {
+    totalPoints: number;
+    totalPredictions: number;
+    correctPredictions: number;
+  };
+}
+
+export const ProfilePage: React.FC = () => {
+  const navigate = useNavigate();
+  const user = useAppStore((s) => s.user);
+  const logout = useAppStore((s) => s.logout);
+  const addToast = useAppStore((s) => s.addToast);
+
+  const { data } = useQuery({
+    queryKey: ['auth', 'me', user?._id],
+    queryFn: () => apiRequest<MeResponse>('/api/auth/me'),
+    enabled: Boolean(user),
+  });
+
+  if (!user) {
+    return (
+      <div className="glass-card rounded-2xl p-8 text-center space-y-3 max-w-md mx-auto">
+        <UserIcon className="h-10 w-10 text-slate-400 mx-auto" />
+        <h1 className="text-xl font-bold text-white">Not Signed In</h1>
+        <p className="text-sm text-slate-400">
+          Sign in or create an account to view your prediction stats and role.
+        </p>
+        <Link
+          to="/auth"
+          className="inline-flex items-center justify-center rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm px-5 py-2.5 transition"
+        >
+          Sign In / Sign Up
+        </Link>
+      </div>
+    );
+  }
+
+  const handleLogout = () => {
+    logout();
+    addToast('info', 'Signed out successfully');
+    navigate('/auth');
+  };
+
+  return (
+    <div className="space-y-6 max-w-2xl">
+      <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="h-14 w-14 rounded-2xl bg-electric-500/20 border border-electric-500/30 text-electric-400 flex items-center justify-center text-xl font-extrabold uppercase">
+            {user.name.slice(0, 2)}
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-white">{user.name}</h1>
+            <p className="text-sm text-slate-400">{user.email}</p>
+            <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-navy-900 border border-white/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-electric-400">
+              <Shield className="h-3 w-3" />
+              {user.role}
+            </span>
+          </div>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-semibold text-sm px-4 py-2.5 transition"
+        >
+          <LogOut className="h-4 w-4" />
+          Sign Out
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="glass-card rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
+            <Trophy className="h-4 w-4 text-amber-400" />
+            Total Points
+          </div>
+          <div className="mt-2 text-3xl font-extrabold font-mono text-electric-400">
+            {data?.stats.totalPoints ?? 0}
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
+            <Target className="h-4 w-4 text-sky-400" />
+            Predictions
+          </div>
+          <div className="mt-2 text-3xl font-extrabold font-mono text-white">
+            {data?.stats.totalPredictions ?? 0}
+          </div>
+        </div>
+
+        <div className="glass-card rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
+            <Target className="h-4 w-4 text-electric-400" />
+            Exact Hits
+          </div>
+          <div className="mt-2 text-3xl font-extrabold font-mono text-white">
+            {data?.stats.correctPredictions ?? 0}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

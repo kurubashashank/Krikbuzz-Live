@@ -1,0 +1,201 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { useAppStore } from '../store/useAppStore';
+import { ScoreboardCard } from '../components/ScoreboardCard';
+import { LeaderboardEntry } from '../types';
+
+export const HomePage: React.FC = () => {
+  const match = useAppStore((s) => s.match);
+  const balls = useAppStore((s) => s.balls);
+
+  const { data: lbData } = useQuery({
+    queryKey: ['leaderboard', 'demo'],
+    queryFn: () => apiRequest<{ leaderboard: LeaderboardEntry[] }>('/api/matches/demo/leaderboard'),
+    refetchInterval: 10000,
+  });
+
+  const latestBalls = [...balls].slice(-5).reverse();
+
+  return (
+    <div className="space-y-6">
+      {/* Hero Banner */}
+      <div className="glass-card rounded-2xl p-6 sm:p-8 relative overflow-hidden">
+        <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-electric-500/10 blur-3xl pointer-events-none" />
+        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full bg-electric-500/10 border border-electric-500/25 px-3 py-1 text-xs font-semibold text-electric-400 mb-3">
+              <Radio className="h-3.5 w-3.5 animate-pulse" />
+              Real-Time AI Match Centre
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Every Ball. Every Moment. Every Fan.
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-400 max-w-xl">
+              Follow live ball-by-ball action, predict upcoming overs, chat with fans, and ask AI
+              grounded match questions in real time.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5">
+            <Link
+              to="/live"
+              className="inline-flex items-center gap-2 rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm px-4 py-2.5 transition"
+            >
+              Watch Live
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/ask"
+              className="inline-flex items-center gap-2 rounded-xl bg-navy-700/80 hover:bg-navy-700 border border-white/10 text-white font-semibold text-sm px-4 py-2.5 transition"
+            >
+              <Sparkles className="h-4 w-4 text-electric-400" />
+              Ask the Match
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Live Scoreboard */}
+      {match ? (
+        <ScoreboardCard match={match} />
+      ) : (
+        <div className="glass-card rounded-2xl p-6 animate-pulse space-y-4">
+          <div className="h-5 w-40 bg-navy-700 rounded" />
+          <div className="h-10 w-56 bg-navy-700 rounded" />
+          <div className="h-4 w-full bg-navy-700 rounded" />
+        </div>
+      )}
+
+      {/* Quick Action Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <Link
+          to="/predictions"
+          className="glass-card rounded-2xl p-5 hover:border-electric-500/40 transition group"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="h-10 w-10 rounded-xl bg-electric-500/15 text-electric-400 flex items-center justify-center">
+              <Target className="h-5 w-5" />
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-electric-400 transition" />
+          </div>
+          <h3 className="font-bold text-white">Predict Next Over</h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Pick 0-5, 6-10, or 11+ runs before the over starts to earn up to 10 pts.
+          </p>
+        </Link>
+
+        <Link
+          to="/chat"
+          className="glass-card rounded-2xl p-5 hover:border-sky-500/40 transition group"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="h-10 w-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+              <MessageSquare className="h-5 w-5" />
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-sky-400 transition" />
+          </div>
+          <h3 className="font-bold text-white">Live Fan Chat</h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Join the match-day conversation with AI-moderated real-time messaging.
+          </p>
+        </Link>
+
+        <Link
+          to="/ask"
+          className="glass-card rounded-2xl p-5 hover:border-purple-500/40 transition group"
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="h-10 w-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-purple-400 transition" />
+          </div>
+          <h3 className="font-bold text-white">Ask the Match AI</h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Get instant, verified stats on top scorers, partnerships, and run rates.
+          </p>
+        </Link>
+      </div>
+
+      {/* Recent Activity + Top Leaderboard */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-white">Recent Deliveries</h2>
+            <Link to="/live" className="text-xs font-semibold text-electric-400 hover:underline">
+              Full Timeline
+            </Link>
+          </div>
+          {latestBalls.length === 0 ? (
+            <p className="text-sm text-slate-400 py-6 text-center">
+              Waiting for the next delivery...
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {latestBalls.map((b) => (
+                <div
+                  key={b.seq}
+                  className="flex items-start gap-3 rounded-xl bg-navy-900/70 border border-white/5 p-3"
+                >
+                  <span className="font-mono text-xs font-bold text-electric-400 bg-electric-500/10 px-2 py-1 rounded-md shrink-0">
+                    {b.over}.{b.ball}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-slate-200">
+                      {b.bowler} to {b.batsman} •{' '}
+                      <span className={b.wicket ? 'text-rose-400' : 'text-electric-400'}>
+                        {b.wicket ? 'WICKET' : `${b.runs} run(s)`}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5 line-clamp-2">{b.commentary}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="glass-card rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-400" />
+              Top Predictors
+            </h2>
+            <Link
+              to="/leaderboard"
+              className="text-xs font-semibold text-electric-400 hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+          {!lbData?.leaderboard || lbData.leaderboard.length === 0 ? (
+            <p className="text-sm text-slate-400 py-6 text-center">
+              No predictions scored yet. Be the first on the board!
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {lbData.leaderboard.slice(0, 5).map((entry) => (
+                <div
+                  key={entry.userId}
+                  className="flex items-center justify-between rounded-xl bg-navy-900/70 border border-white/5 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono text-xs font-bold text-amber-400 w-5">
+                      #{entry.rank}
+                    </span>
+                    <span className="text-sm font-medium text-white">{entry.name}</span>
+                  </div>
+                  <div className="text-xs font-mono font-bold text-electric-400">
+                    {entry.totalPoints} pts
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
