@@ -82,6 +82,16 @@ export interface MatchData {
     wickets: number;
     overs: string;
     legalBalls: number;
+    extras?: {
+      wides: number;
+      noBalls: number;
+      byes: number;
+      legByes: number;
+      total: number;
+    };
+    batsmanStats?: BatsmanStat[];
+    bowlerStats?: BowlerStat[];
+    fallOfWickets?: FallOfWicket[];
   } | null;
   striker: string;
   nonStriker: string;
@@ -154,3 +164,15 @@ export interface ChatMessageData {
 }
 
 export type WsStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
+
+export interface MatchHistoryItem {
+  _id: string;
+  matchId: string;
+  title: string;
+  category: 'upcoming' | 'completed';
+  team1: { name: string; shortName: string; color: string; score?: string };
+  team2: { name: string; shortName: string; color: string; score?: string };
+  resultText: string;
+  scheduledAt: string;
+  cycleNumber?: number;
+}

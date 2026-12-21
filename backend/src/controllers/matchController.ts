@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
+import { MatchHistory } from '../models/MatchHistory';
 import { calculateRequiredRunRate, calculateRunRate, formatOvers } from '../services/cricketEngine';
 import { buildFreshMatchState } from '../services/matchSeed';
 import { simulatorService } from '../services/simulatorService';
@@ -18,6 +19,22 @@ export async function listMatches(_req: Request, res: Response, next: NextFuncti
       requiredRunRate: calculateRequiredRunRate(m.target, m.currentScore, m.legalBalls, m.totalOvers),
     }));
     res.status(200).json({ matches: enriched });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMatchHistory(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const [upcoming, completed] = await Promise.all([
+      MatchHistory.find({ category: 'upcoming' }).sort({ scheduledAt: 1 }).limit(10).lean(),
+      MatchHistory.find({ category: 'completed' }).sort({ scheduledAt: -1 }).limit(15).lean(),
+    ]);
+    res.status(200).json({ upcoming, completed });
   } catch (err) {
     next(err);
   }

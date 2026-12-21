@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import { Ball, IBall } from '../models/Ball';
 import { Match } from '../models/Match';
+import { MatchHistory } from '../models/MatchHistory';
 import { logger } from '../utils/logger';
 import { deterministicBallCommentary, generateBallCommentary } from './aiService';
 import {
@@ -299,6 +300,10 @@ class SimulatorService {
           wickets: match.currentWickets,
           overs: formatOvers(match.legalBalls),
           legalBalls: match.legalBalls,
+          extras: { ...match.extras },
+          batsmanStats: match.batsmanStats.map((b) => ({ ...b })),
+          bowlerStats: match.bowlerStats.map((b) => ({ ...b })),
+          fallOfWickets: match.fallOfWickets.map((f) => ({ ...f })),
         };
         match.status = 'innings_break';
       } else if (match.innings === 2) {
@@ -315,6 +320,32 @@ class SimulatorService {
             match.resultText = `${defendingTeam.name} won by ${target - 1 - match.currentScore} run(s)`;
           }
           match.status = 'completed';
+        }
+        if (match.status === 'completed' && match.resultText) {
+          const chasingTeam = match.teams[match.battingTeamIndex];
+          const defendingTeam = match.teams[match.bowlingTeamIndex];
+          await MatchHistory.create({
+            matchId: `${matchId}-cycle-${match.cycleNumber}`,
+            title: `${match.title} (Cycle #${match.cycleNumber})`,
+            category: 'completed',
+            team1: {
+              name: match.innings1Summary?.teamName || defendingTeam.name,
+              shortName: match.innings1Summary?.shortName || defendingTeam.shortName,
+              color: defendingTeam.color,
+              score: match.innings1Summary
+                ? `${match.innings1Summary.score}/${match.innings1Summary.wickets} (${match.innings1Summary.overs})`
+                : undefined,
+            },
+            team2: {
+              name: chasingTeam.name,
+              shortName: chasingTeam.shortName,
+              color: chasingTeam.color,
+              score: `${match.currentScore}/${match.currentWickets} (${formatOvers(match.legalBalls)})`,
+            },
+            resultText: match.resultText,
+            scheduledAt: new Date(),
+            cycleNumber: match.cycleNumber,
+          });
         }
       }
 

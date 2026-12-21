@@ -11,6 +11,7 @@ export const LiveMatchPage: React.FC = () => {
   const user = useAppStore((s) => s.user);
   const addToast = useAppStore((s) => s.addToast);
   const [adminBusy, setAdminBusy] = useState(false);
+  const [scorecardTab, setScorecardTab] = useState<0 | 1>(0);
 
   const overChartData = useMemo(() => {
     const map = new Map<number, number>();
@@ -236,6 +237,172 @@ export const LiveMatchPage: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Full Team Scorecards (Both Teams) */}
+      <div className="glass-card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-white">Full Match Scorecard</h2>
+          <div className="inline-flex rounded-xl bg-navy-900 p-1 border border-white/10">
+            {match.teams.map((team, idx) => (
+              <button
+                key={team.shortName}
+                type="button"
+                onClick={() => setScorecardTab(idx as 0 | 1)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  scorecardTab === idx
+                    ? 'bg-electric-500 text-navy-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {team.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {(() => {
+          const selectedTeam = match.teams[scorecardTab];
+          const isCurrentlyBatting = match.battingTeamIndex === scorecardTab;
+          const isInnings1TeamInInnings2 =
+            match.innings === 2 && match.innings1Summary && scorecardTab === 0;
+
+          const batStats = isCurrentlyBatting
+            ? match.batsmanStats
+            : isInnings1TeamInInnings2
+            ? match.innings1Summary?.batsmanStats || []
+            : [];
+
+          // Bowling stats for selected team (when the OTHER team is batting, selected team is bowling)
+          const bowlStats = !isCurrentlyBatting
+            ? match.bowlerStats
+            : match.innings === 2 && match.innings1Summary && scorecardTab === 1
+            ? match.innings1Summary?.bowlerStats || []
+            : [];
+
+          const battedNames = new Set(batStats.map((b) => b.name));
+          const yetToBat = selectedTeam.players.filter((p) => !battedNames.has(p));
+
+          return (
+            <div className="space-y-5">
+              {/* Batting Table */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Batting — {selectedTeam.name}
+                </h3>
+                {batStats.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-3">
+                    {selectedTeam.name} have not batted yet.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-white/10 text-slate-400">
+                          <th className="pb-2 font-medium">Batter</th>
+                          <th className="pb-2 font-medium text-right">R</th>
+                          <th className="pb-2 font-medium text-right">B</th>
+                          <th className="pb-2 font-medium text-right">4s</th>
+                          <th className="pb-2 font-medium text-right">6s</th>
+                          <th className="pb-2 font-medium text-right">SR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {batStats.map((b) => {
+                          const sr = b.balls > 0 ? ((b.runs / b.balls) * 100).toFixed(1) : '0.0';
+                          return (
+                            <tr key={b.name} className="text-slate-100">
+                              <td className="py-2.5">
+                                <div className="font-semibold">
+                                  {b.name}
+                                  {isCurrentlyBatting && b.name === match.striker && (
+                                    <span className="ml-1 text-electric-400">*</span>
+                                  )}
+                                </div>
+                                <div className="text-[11px] text-slate-400">
+                                  {b.out ? b.dismissalText || 'out' : 'not out'}
+                                </div>
+                              </td>
+                              <td className="py-2.5 text-right font-mono font-bold text-white">
+                                {b.runs}
+                              </td>
+                              <td className="py-2.5 text-right font-mono text-slate-300">
+                                {b.balls}
+                              </td>
+                              <td className="py-2.5 text-right font-mono text-slate-300">
+                                {b.fours}
+                              </td>
+                              <td className="py-2.5 text-right font-mono text-slate-300">
+                                {b.sixes}
+                              </td>
+                              <td className="py-2.5 text-right font-mono text-slate-400">{sr}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {yetToBat.length > 0 && (
+                  <div className="mt-3 text-xs text-slate-400 bg-navy-900/60 rounded-xl p-3 border border-white/5">
+                    <span className="font-semibold text-slate-300">
+                      {batStats.length === 0 ? 'Playing XI: ' : 'Yet to bat: '}
+                    </span>
+                    {yetToBat.join(', ')}
+                  </div>
+                )}
+              </div>
+
+              {/* Bowling Table */}
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                  Bowling — {selectedTeam.name}
+                </h3>
+                {bowlStats.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-2">
+                    No bowling figures recorded yet for {selectedTeam.name}.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-white/10 text-slate-400">
+                          <th className="pb-2 font-medium">Bowler</th>
+                          <th className="pb-2 font-medium text-right">O</th>
+                          <th className="pb-2 font-medium text-right">R</th>
+                          <th className="pb-2 font-medium text-right">W</th>
+                          <th className="pb-2 font-medium text-right">Econ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {bowlStats.map((bw) => {
+                          const econ =
+                            bw.legalBalls > 0
+                              ? (bw.runs / (bw.legalBalls / 6)).toFixed(2)
+                              : '0.00';
+                          return (
+                            <tr key={bw.name} className="text-slate-100">
+                              <td className="py-2 font-semibold">{bw.name}</td>
+                              <td className="py-2 text-right font-mono">
+                                {formatOversDisplay(bw.legalBalls)}
+                              </td>
+                              <td className="py-2 text-right font-mono">{bw.runs}</td>
+                              <td className="py-2 text-right font-mono font-bold text-electric-400">
+                                {bw.wickets}
+                              </td>
+                              <td className="py-2 text-right font-mono text-slate-400">{econ}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       {/* Ball-by-Ball Commentary Timeline */}

@@ -234,6 +234,7 @@ const INSUFFICIENT_DATA_MSG = "I don't have enough match data to answer that que
 
 interface GroundedMatchFacts {
   matchTitle: string;
+  teams: Array<{ name: string; shortName: string; players: string[] }>;
   battingTeam: string;
   bowlingTeam: string;
   innings: number;
@@ -250,10 +251,13 @@ interface GroundedMatchFacts {
   currentBowler: { name: string; overs: string; runs: number; wickets: number } | null;
   topScorer: { name: string; runs: number; balls: number } | null;
   topWicketTaker: { name: string; wickets: number; runs: number } | null;
+  batsmanStats: Array<{ name: string; runs: number; balls: number; fours: number; sixes: number; out: boolean }>;
+  bowlerStats: Array<{ name: string; overs: string; runs: number; wickets: number }>;
   partnership: { runs: number; balls: number; batsman1: string; batsman2: string };
   totalFours: number;
   totalSixes: number;
   lastOverSummary: string | null;
+  innings1Summary: { teamName: string; score: number; wickets: number; overs: string } | null;
   resultText: string | null;
 }
 
@@ -308,6 +312,11 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
 
   return {
     matchTitle: match.title,
+    teams: match.teams.map((t) => ({
+      name: t.name,
+      shortName: t.shortName,
+      players: t.players,
+    })),
     battingTeam,
     bowlingTeam,
     innings: match.innings,
@@ -351,10 +360,32 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
     topWicketTaker: topWicketTaker
       ? { name: topWicketTaker.name, wickets: topWicketTaker.wickets, runs: topWicketTaker.runs }
       : null,
+    batsmanStats: match.batsmanStats.map((b) => ({
+      name: b.name,
+      runs: b.runs,
+      balls: b.balls,
+      fours: b.fours,
+      sixes: b.sixes,
+      out: b.out,
+    })),
+    bowlerStats: match.bowlerStats.map((b) => ({
+      name: b.name,
+      overs: formatOvers(b.legalBalls),
+      runs: b.runs,
+      wickets: b.wickets,
+    })),
     partnership: match.partnership,
     totalFours: foursCount,
     totalSixes: sixesCount,
     lastOverSummary,
+    innings1Summary: match.innings1Summary
+      ? {
+          teamName: match.innings1Summary.teamName,
+          score: match.innings1Summary.score,
+          wickets: match.innings1Summary.wickets,
+          overs: match.innings1Summary.overs,
+        }
+      : null,
     resultText: match.resultText,
   };
 }
@@ -418,6 +449,12 @@ function deterministicAnswer(question: string, facts: GroundedMatchFacts): strin
     return facts.lastOverSummary || INSUFFICIENT_DATA_MSG;
   }
 
+  if (/team\s*members|squad|players|playing\s*xi|roster|lineup/.test(q)) {
+    return facts.teams
+      .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
+      .join(' | ');
+  }
+
   if (/score|status|match/.test(q)) {
     return `${facts.battingTeam} are ${facts.score}/${facts.wickets} in ${facts.overs} overs (Run Rate: ${facts.runRate}) against ${facts.bowlingTeam}.`;
   }
@@ -446,8 +483,8 @@ STRICT RULES:
 3. Keep the answer concise (1-2 sentences).`;
 
     const userPrompt = `Verified Match Facts:\n${JSON.stringify(facts)}\n\nQuestion: ${question}`;
-    const llmAnswer = await callLLM(systemPrompt, userPrompt, 140);
-    if (llmAnswer) {
+    const llmAnswer = await callLLM(systemPrompt, userPrompt, 350);
+    if (llmAnswer && llmAnswer.trim() !== INSUFFICIENT_DATA_MSG) {
       return llmAnswer;
     }
   }

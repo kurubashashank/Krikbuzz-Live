@@ -1,11 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare } from 'lucide-react';
+import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare, Calendar, History } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard } from '../components/ScoreboardCard';
-import { LeaderboardEntry } from '../types';
+import { LeaderboardEntry, MatchHistoryItem } from '../types';
 
 export const HomePage: React.FC = () => {
   const match = useAppStore((s) => s.match);
@@ -15,6 +15,15 @@ export const HomePage: React.FC = () => {
     queryKey: ['leaderboard', 'demo'],
     queryFn: () => apiRequest<{ leaderboard: LeaderboardEntry[] }>('/api/matches/demo/leaderboard'),
     refetchInterval: 10000,
+  });
+
+  const { data: historyData } = useQuery({
+    queryKey: ['matches', 'history'],
+    queryFn: () =>
+      apiRequest<{ upcoming: MatchHistoryItem[]; completed: MatchHistoryItem[] }>(
+        '/api/matches/history'
+      ),
+    refetchInterval: 15000,
   });
 
   const latestBalls = [...balls].slice(-5).reverse();
@@ -67,6 +76,72 @@ export const HomePage: React.FC = () => {
           <div className="h-4 w-full bg-navy-700 rounded" />
         </div>
       )}
+
+      {/* Upcoming & Completed Matches History */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card rounded-2xl p-5">
+          <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
+            <Calendar className="h-4 w-4 text-sky-400" />
+            Upcoming Matches
+          </h2>
+          {!historyData?.upcoming || historyData.upcoming.length === 0 ? (
+            <p className="text-sm text-slate-400 py-4 text-center">No upcoming fixtures scheduled.</p>
+          ) : (
+            <div className="space-y-3">
+              {historyData.upcoming.map((m) => (
+                <div
+                  key={m._id}
+                  className="rounded-xl bg-navy-900/70 border border-white/5 p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="text-sm font-bold text-white">{m.title}</div>
+                    <div className="text-xs text-sky-400 mt-0.5">{m.resultText}</div>
+                  </div>
+                  <span className="rounded-md bg-sky-500/10 border border-sky-500/20 px-2 py-1 text-[10px] font-bold uppercase text-sky-400 shrink-0">
+                    Upcoming
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="glass-card rounded-2xl p-5">
+          <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
+            <History className="h-4 w-4 text-electric-400" />
+            Recent Results & History
+          </h2>
+          {!historyData?.completed || historyData.completed.length === 0 ? (
+            <p className="text-sm text-slate-400 py-4 text-center">No completed matches yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {historyData.completed.slice(0, 4).map((m) => (
+                <div
+                  key={m._id}
+                  className="rounded-xl bg-navy-900/70 border border-white/5 p-3.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-200">{m.title}</span>
+                    <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
+                      Completed
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
+                    <span>
+                      {m.team1.shortName}: {m.team1.score || '—'}
+                    </span>
+                    <span className="text-slate-600">•</span>
+                    <span>
+                      {m.team2.shortName}: {m.team2.score || '—'}
+                    </span>
+                  </div>
+                  <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Quick Action Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

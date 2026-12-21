@@ -20,6 +20,7 @@ export const PredictionsPage: React.FC = () => {
   const [selectedBucket, setSelectedBucket] = useState<PredictionBucket | null>(null);
 
   const nextOver = match ? match.currentOver + 1 : 1;
+  const isFinalOver = Boolean(match && match.currentOver >= match.totalOvers - 1);
   const isOverAvailable = Boolean(match && match.status === 'live' && nextOver < match.totalOvers);
 
   const { data: predData, isLoading } = useQuery({
@@ -87,22 +88,40 @@ export const PredictionsPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-electric-400">
-                Innings {match?.innings || 1} • Upcoming Over {nextOver + 1} (Over index {nextOver})
+                {match?.status !== 'live'
+                  ? `Innings ${match?.innings || 1} • ${
+                      match?.status === 'innings_break' ? 'Innings Break' : 'Match Completed'
+                    }`
+                  : isFinalOver
+                  ? `Innings ${match.innings} • Final Over (${match.totalOvers}/${match.totalOvers})`
+                  : `Innings ${match?.innings || 1} • Upcoming Over ${nextOver + 1}`}
               </span>
               <h2 className="text-lg font-bold text-white mt-0.5">
-                How many runs will be scored in Over {nextOver + 1}?
+                {match?.status !== 'live'
+                  ? 'Waiting for next innings to begin'
+                  : isFinalOver
+                  ? match?.innings === 1
+                    ? 'Final over of Innings 1 in progress'
+                    : 'Final over of the match in progress'
+                  : `How many runs will be scored in Over ${nextOver + 1}?`}
               </h2>
             </div>
-            <div className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 border border-white/10 px-3 py-1.5 text-xs font-mono text-amber-400">
-              <Clock className="h-3.5 w-3.5" />
-              Locks in {ballsRemainingInCurrentOver} ball(s)
-            </div>
+            {isOverAvailable && (
+              <div className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 border border-white/10 px-3 py-1.5 text-xs font-mono text-amber-400">
+                <Clock className="h-3.5 w-3.5" />
+                Locks in {ballsRemainingInCurrentOver} ball(s)
+              </div>
+            )}
           </div>
 
           {!isOverAvailable ? (
             <div className="rounded-xl bg-navy-900/70 border border-white/10 p-4 flex items-center gap-3 text-sm text-slate-300">
               <Lock className="h-4 w-4 text-amber-400 shrink-0" />
-              Predictions are paused during innings break or match completion.
+              {isFinalOver && match?.status === 'live'
+                ? match.innings === 1
+                  ? 'Predictions for Innings 2 Over 1 will open as soon as the 2nd innings begins.'
+                  : 'This is the final over of the match. Predictions will reopen for the next match cycle.'
+                : 'Predictions are paused during innings break or match completion.'}
             </div>
           ) : existingForNextOver ? (
             <div className="rounded-xl bg-electric-500/10 border border-electric-500/30 p-4 flex items-center justify-between gap-3">

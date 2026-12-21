@@ -72,6 +72,16 @@ export interface IMatch extends Document {
     wickets: number;
     overs: string;
     legalBalls: number;
+    extras?: {
+      wides: number;
+      noBalls: number;
+      byes: number;
+      legByes: number;
+      total: number;
+    };
+    batsmanStats?: IBatsmanStat[];
+    bowlerStats?: IBowlerStat[];
+    fallOfWickets?: IFallOfWicket[];
   } | null;
   striker: string;
   nonStriker: string;
@@ -137,6 +147,42 @@ const MatchSchema = new Schema<IMatch>(
         wickets: Number,
         overs: String,
         legalBalls: Number,
+        extras: {
+          wides: Number,
+          noBalls: Number,
+          byes: Number,
+          legByes: Number,
+          total: Number,
+        },
+        batsmanStats: [
+          {
+            name: String,
+            runs: Number,
+            balls: Number,
+            fours: Number,
+            sixes: Number,
+            out: Boolean,
+            dismissalText: String,
+          },
+        ],
+        bowlerStats: [
+          {
+            name: String,
+            legalBalls: Number,
+            runs: Number,
+            wickets: Number,
+          },
+        ],
+        fallOfWickets: [
+          {
+            wicketNumber: Number,
+            runs: Number,
+            overs: String,
+            batsman: String,
+            bowler: String,
+            wicketType: String,
+          },
+        ],
       },
       default: null,
     },

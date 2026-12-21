@@ -1,4 +1,5 @@
 import { IMatch, ITeamInfo, Match } from '../models/Match';
+import { MatchHistory } from '../models/MatchHistory';
 import { User } from '../models/User';
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
@@ -107,6 +108,49 @@ export function buildFreshMatchState(
 }
 
 export async function ensureDemoMatch(): Promise<IMatch> {
+  const historyCount = await MatchHistory.countDocuments();
+  if (historyCount === 0) {
+    const now = Date.now();
+    await MatchHistory.insertMany([
+      {
+        matchId: 'upcoming-1',
+        title: 'Chennai Challengers vs Delhi Dynamos',
+        category: 'upcoming',
+        team1: { name: 'Chennai Challengers', shortName: 'CHE', color: '#FACC15' },
+        team2: { name: 'Delhi Dynamos', shortName: 'DEL', color: '#38BDF8' },
+        resultText: 'Starts Today at 19:30 IST',
+        scheduledAt: new Date(now + 3 * 3600 * 1000),
+      },
+      {
+        matchId: 'upcoming-2',
+        title: 'Hyderabad Hurricanes vs Kolkata Knights',
+        category: 'upcoming',
+        team1: { name: 'Hyderabad Hurricanes', shortName: 'HYD', color: '#FB923C' },
+        team2: { name: 'Kolkata Knights', shortName: 'KOL', color: '#A855F7' },
+        resultText: 'Starts Tomorrow at 15:30 IST',
+        scheduledAt: new Date(now + 24 * 3600 * 1000),
+      },
+      {
+        matchId: 'completed-1',
+        title: 'Bengaluru Blasters vs Chennai Challengers',
+        category: 'completed',
+        team1: { name: 'Bengaluru Blasters', shortName: 'BLR', color: '#00E676', score: '184/6 (20.0)' },
+        team2: { name: 'Chennai Challengers', shortName: 'CHE', color: '#FACC15', score: '179/8 (20.0)' },
+        resultText: 'Bengaluru Blasters won by 5 run(s)',
+        scheduledAt: new Date(now - 24 * 3600 * 1000),
+      },
+      {
+        matchId: 'completed-2',
+        title: 'Mumbai Mavericks vs Delhi Dynamos',
+        category: 'completed',
+        team1: { name: 'Delhi Dynamos', shortName: 'DEL', color: '#38BDF8', score: '162/7 (20.0)' },
+        team2: { name: 'Mumbai Mavericks', shortName: 'MUM', color: '#38BDF8', score: '165/4 (18.4)' },
+        resultText: 'Mumbai Mavericks won by 6 wicket(s)',
+        scheduledAt: new Date(now - 48 * 3600 * 1000),
+      },
+    ]);
+  }
+
   const existing = await Match.findOne({ matchId: 'demo' });
   if (existing) return existing;
 

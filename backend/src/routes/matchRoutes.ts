@@ -1,7 +1,13 @@
 import { Router } from 'express';
 import { askMatch, askSchema } from '../controllers/askController';
 import { chatSchema, getChatHistory, postChatMessage } from '../controllers/chatController';
-import { getMatchBalls, listMatches, simulateMatch, simulateSchema } from '../controllers/matchController';
+import {
+  getMatchBalls,
+  getMatchHistory,
+  listMatches,
+  simulateMatch,
+  simulateSchema,
+} from '../controllers/matchController';
 import {
   createPrediction,
   getLeaderboard,
@@ -14,6 +20,7 @@ import { validateBody } from '../middleware/validate';
 const router = Router();
 
 router.get('/', listMatches);
+router.get('/history', getMatchHistory);
 router.get('/:id/balls', getMatchBalls);
 router.post('/:id/simulate', requireAuth, requireAdmin, validateBody(simulateSchema), simulateMatch);
 
