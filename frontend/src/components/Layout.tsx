@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
   Home,
   Radio,
@@ -7,29 +7,30 @@ import {
   Trophy,
   MessageSquare,
   Sparkles,
-  User,
   LogIn,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { ConnectionBadge } from './ConnectionBadge';
+import { Avatar } from './Avatar';
 import { useAppStore } from '../store/useAppStore';
 import { formatOversDisplay } from './ScoreboardCard';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Home', icon: Home },
-  { to: '/live', label: 'Live Match', icon: Radio },
-  { to: '/predictions', label: 'Predictions', icon: Target },
-  { to: '/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/chat', label: 'Fan Chat', icon: MessageSquare },
-  { to: '/ask', label: 'Ask Match', icon: Sparkles },
-  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/', label: 'Home', mobileLabel: 'Home', icon: Home },
+  { to: '/live', label: 'Live Match', mobileLabel: 'Live', icon: Radio },
+  { to: '/predictions', label: 'Predictions', mobileLabel: 'Predict', icon: Target },
+  { to: '/leaderboard', label: 'Leaderboard', mobileLabel: 'Leaders', icon: Trophy },
+  { to: '/chat', label: 'Fan Chat', mobileLabel: 'Chat', icon: MessageSquare },
 ];
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const user = useAppStore((s) => s.user);
   const match = useAppStore((s) => s.match);
+  const location = useLocation();
 
   const batTeam = match?.teams[match.battingTeamIndex];
+  const isAskActive = location.pathname === '/ask';
+  const isProfileActive = location.pathname === '/profile';
 
   return (
     <div className="min-h-screen bg-navy-950 text-slate-50 flex flex-col lg:flex-row">
@@ -64,22 +65,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             <span className="text-xs text-slate-400">Stream</span>
             <ConnectionBadge />
           </div>
-          {user ? (
-            <Link
-              to="/profile"
-              className="flex items-center gap-2.5 rounded-xl bg-navy-800/80 border border-white/10 p-2.5 hover:border-electric-500/30 transition"
-            >
-              <div className="h-8 w-8 rounded-lg bg-electric-500/20 text-electric-400 flex items-center justify-center font-bold text-xs uppercase">
-                {user.name.slice(0, 2)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-white truncate">{user.name}</div>
-                <div className="text-[10px] uppercase tracking-wider text-electric-400">
-                  {user.role}
-                </div>
-              </div>
-            </Link>
-          ) : (
+          {!user && (
             <Link
               to="/auth"
               className="flex items-center justify-center gap-2 rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-xs py-2.5 transition"
@@ -91,45 +77,80 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         </div>
       </aside>
 
-      {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-30 glass-panel border-b border-white/10 px-4 py-3 flex items-center justify-between gap-3">
-        <Link to="/">
-          <Logo />
-        </Link>
-        <div className="flex items-center gap-2">
-          {match && (
-            <Link
-              to="/live"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-navy-800 border border-white/10 px-2.5 py-1 text-xs font-mono font-bold text-white"
-            >
-              <span className="text-electric-400">{batTeam?.shortName}</span>
-              {match.currentScore}/{match.currentWickets} ({formatOversDisplay(match.legalBalls)})
+      {/* Main Column */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
+        {/* Top Header Bar (Mobile + Desktop) with Ask Match & Profile Picture on Top Right */}
+        <header className="sticky top-0 z-30 glass-panel border-b border-white/10 px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/" className="lg:hidden shrink-0">
+              <Logo compact />
             </Link>
-          )}
-          <ConnectionBadge />
-        </div>
-      </header>
+            {match && (
+              <Link
+                to="/live"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-navy-800 border border-white/10 px-2.5 py-1 text-xs font-mono font-bold text-white hover:border-electric-500/40 transition"
+              >
+                <span className="text-electric-400">{batTeam?.shortName}</span>
+                {match.currentScore}/{match.currentWickets} ({formatOversDisplay(match.legalBalls)})
+              </Link>
+            )}
+          </div>
 
-      {/* Main Content */}
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8 min-w-0">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 sm:py-7">{children}</div>
-      </main>
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="lg:hidden">
+              <ConnectionBadge />
+            </div>
 
-      {/* Mobile Bottom Navigation */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-panel border-t border-white/10 px-1 py-1.5 flex items-center justify-around">
-        {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+            <Link
+              to="/ask"
+              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-bold border transition ${
+                isAskActive
+                  ? 'bg-electric-500 text-navy-950 border-electric-400 shadow-lg shadow-electric-500/20'
+                  : 'bg-navy-800/90 hover:bg-navy-700 text-slate-100 border-white/10 hover:border-electric-500/40'
+              }`}
+            >
+              <Sparkles className={`h-3.5 w-3.5 ${isAskActive ? 'text-navy-950' : 'text-electric-400'}`} />
+              <span>Ask Match</span>
+            </Link>
+
+            <Link
+              to={user ? '/profile' : '/auth'}
+              className={`inline-flex items-center gap-2 rounded-full p-0.5 sm:pr-3 border transition ${
+                isProfileActive
+                  ? 'bg-electric-500/15 border-electric-500/50'
+                  : 'bg-navy-800/80 hover:bg-navy-700 border-white/10 hover:border-white/25'
+              }`}
+              aria-label="Profile"
+            >
+              <Avatar name={user?.name || 'Fan'} size="sm" />
+              <span className="hidden sm:inline text-xs font-semibold text-white max-w-[100px] truncate">
+                {user ? user.name : 'Sign In'}
+              </span>
+            </Link>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 pb-20 lg:pb-8 min-w-0">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 sm:py-7">{children}</div>
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation (5 clean items, zero truncation) */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 glass-panel border-t border-white/10 px-2 py-1.5 flex items-center justify-around">
+        {NAV_ITEMS.map(({ to, mobileLabel, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             end={to === '/'}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[10px] font-medium transition min-w-[44px] ${
+              `flex flex-col items-center justify-center gap-0.5 rounded-lg px-2.5 py-1 text-[11px] font-medium transition min-w-[52px] ${
                 isActive ? 'text-electric-400' : 'text-slate-400 hover:text-white'
               }`
             }
           >
             <Icon className="h-4 w-4" />
-            <span className="truncate max-w-[52px]">{label.split(' ')[0]}</span>
+            <span>{mobileLabel}</span>
           </NavLink>
         ))}
       </nav>

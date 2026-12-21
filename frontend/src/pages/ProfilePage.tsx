@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { LogOut, Shield, Trophy, Target, User as UserIcon } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { Avatar } from '../components/Avatar';
 
 interface MeResponse {
   user: {
@@ -58,13 +59,11 @@ export const ProfilePage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-2xl">
       <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="h-14 w-14 rounded-2xl bg-electric-500/20 border border-electric-500/30 text-electric-400 flex items-center justify-center text-xl font-extrabold uppercase">
-            {user.name.slice(0, 2)}
-          </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-white">{user.name}</h1>
-            <p className="text-sm text-slate-400">{user.email}</p>
+        <div className="flex items-center gap-4 min-w-0">
+          <Avatar name={user.name} size="lg" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl font-extrabold text-white truncate">{user.name}</h1>
+            <p className="text-sm text-slate-400 truncate">{user.email}</p>
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-navy-900 border border-white/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-electric-400">
               <Shield className="h-3 w-3" />
               {user.role}
