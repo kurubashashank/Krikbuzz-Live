@@ -450,7 +450,15 @@ function deterministicAnswer(question: string, facts: GroundedMatchFacts): strin
   }
 
   if (/team\s*members|squad|players|playing\s*xi|roster|lineup/.test(q)) {
-    return facts.teams
+    const matchedTeams = facts.teams.filter((t) => {
+      const tokens = t.name
+        .toLowerCase()
+        .split(/\s+/)
+        .concat(t.shortName.toLowerCase());
+      return tokens.some((tok) => tok.length >= 3 && q.includes(tok));
+    });
+    const list = matchedTeams.length > 0 ? matchedTeams : facts.teams;
+    return list
       .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
       .join(' | ');
   }
