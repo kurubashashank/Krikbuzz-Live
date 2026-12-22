@@ -2,6 +2,7 @@ import { env } from '../config/env';
 import { Ball, IBall } from '../models/Ball';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
+import { FRANCHISE_ROSTERS } from './teamRosters';
 import { logger } from '../utils/logger';
 import { deterministicBallCommentary, generateBallCommentary } from './aiService';
 import {
@@ -324,24 +325,53 @@ class SimulatorService {
         if (match.status === 'completed' && match.resultText) {
           const chasingTeam = match.teams[match.battingTeamIndex];
           const defendingTeam = match.teams[match.bowlingTeamIndex];
+          const t1Roster = FRANCHISE_ROSTERS[defendingTeam.shortName] || FRANCHISE_ROSTERS.BLR;
+          const t2Roster = FRANCHISE_ROSTERS[chasingTeam.shortName] || FRANCHISE_ROSTERS.MUM;
+
           await MatchHistory.create({
             matchId: `${matchId}-cycle-${match.cycleNumber}`,
             title: `${match.title} (Cycle #${match.cycleNumber})`,
             category: 'completed',
+            venue: 'M. Chinnaswamy Stadium, Bengaluru',
             team1: {
-              name: match.innings1Summary?.teamName || defendingTeam.name,
-              shortName: match.innings1Summary?.shortName || defendingTeam.shortName,
-              color: defendingTeam.color,
+              ...t1Roster,
               score: match.innings1Summary
                 ? `${match.innings1Summary.score}/${match.innings1Summary.wickets} (${match.innings1Summary.overs})`
                 : undefined,
             },
             team2: {
-              name: chasingTeam.name,
-              shortName: chasingTeam.shortName,
-              color: chasingTeam.color,
+              ...t2Roster,
               score: `${match.currentScore}/${match.currentWickets} (${formatOvers(match.legalBalls)})`,
             },
+            groundUpdates: [
+              { time: 'Full Time', text: match.resultText },
+            ],
+            scorecard: match.innings1Summary
+              ? {
+                  innings1: {
+                    teamName: match.innings1Summary.teamName,
+                    shortName: match.innings1Summary.shortName,
+                    score: match.innings1Summary.score,
+                    wickets: match.innings1Summary.wickets,
+                    overs: match.innings1Summary.overs,
+                    extras: match.innings1Summary.extras || { wides: 0, noBalls: 0, byes: 0, legByes: 0, total: 0 },
+                    batsmanStats: match.innings1Summary.batsmanStats || [],
+                    bowlerStats: match.innings1Summary.bowlerStats || [],
+                    fallOfWickets: match.innings1Summary.fallOfWickets || [],
+                  },
+                  innings2: {
+                    teamName: chasingTeam.name,
+                    shortName: chasingTeam.shortName,
+                    score: match.currentScore,
+                    wickets: match.currentWickets,
+                    overs: formatOvers(match.legalBalls),
+                    extras: { ...match.extras },
+                    batsmanStats: match.batsmanStats.map((b) => ({ ...b })),
+                    bowlerStats: match.bowlerStats.map((b) => ({ ...b })),
+                    fallOfWickets: match.fallOfWickets.map((f) => ({ ...f })),
+                  },
+                }
+              : undefined,
             resultText: match.resultText,
             scheduledAt: new Date(),
             cycleNumber: match.cycleNumber,

@@ -4,6 +4,7 @@ import { chatSchema, getChatHistory, postChatMessage } from '../controllers/chat
 import {
   getMatchBalls,
   getMatchHistory,
+  getMatchHistoryDetail,
   listMatches,
   simulateMatch,
   simulateSchema,
@@ -21,6 +22,7 @@ const router = Router();
 
 router.get('/', listMatches);
 router.get('/history', getMatchHistory);
+router.get('/history/:matchId', getMatchHistoryDetail);
 router.get('/:id/balls', getMatchBalls);
 router.post('/:id/simulate', requireAuth, requireAdmin, validateBody(simulateSchema), simulateMatch);
 

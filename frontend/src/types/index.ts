@@ -165,13 +165,71 @@ export interface ChatMessageData {
 
 export type WsStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
+export interface SquadMember {
+  name: string;
+  role: string;
+}
+
+export interface TeamStaff {
+  headCoach: string;
+  mentor: string;
+  battingCoach: string;
+  bowlingCoach: string;
+  physiotherapist: string;
+  teamManager: string;
+}
+
+export interface InningsScorecard {
+  teamName: string;
+  shortName: string;
+  score: number;
+  wickets: number;
+  overs: string;
+  extras: {
+    wides: number;
+    noBalls: number;
+    byes: number;
+    legByes: number;
+    total: number;
+  };
+  batsmanStats: BatsmanStat[];
+  bowlerStats: BowlerStat[];
+  fallOfWickets: FallOfWicket[];
+}
+
+export interface GroundUpdate {
+  time: string;
+  text: string;
+}
+
 export interface MatchHistoryItem {
   _id: string;
   matchId: string;
   title: string;
   category: 'upcoming' | 'completed';
-  team1: { name: string; shortName: string; color: string; score?: string };
-  team2: { name: string; shortName: string; color: string; score?: string };
+  venue: string;
+  playerOfTheMatch?: string;
+  team1: {
+    name: string;
+    shortName: string;
+    color: string;
+    score?: string;
+    squad?: SquadMember[];
+    staff?: TeamStaff;
+  };
+  team2: {
+    name: string;
+    shortName: string;
+    color: string;
+    score?: string;
+    squad?: SquadMember[];
+    staff?: TeamStaff;
+  };
+  groundUpdates?: GroundUpdate[];
+  scorecard?: {
+    innings1: InningsScorecard;
+    innings2: InningsScorecard;
+  };
   resultText: string;
   scheduledAt: string;
   cycleNumber?: number;

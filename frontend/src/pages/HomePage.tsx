@@ -89,18 +89,24 @@ export const HomePage: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {historyData.upcoming.map((m) => (
-                <div
+                <Link
                   key={m._id}
-                  className="rounded-xl bg-navy-900/70 border border-white/5 p-3.5 flex items-center justify-between gap-3"
+                  to={`/matches/${m.matchId}`}
+                  className="rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-sky-500/40 p-3.5 flex items-center justify-between gap-3 transition group"
                 >
                   <div>
-                    <div className="text-sm font-bold text-white">{m.title}</div>
+                    <div className="text-sm font-bold text-white group-hover:text-sky-300 transition">
+                      {m.title}
+                    </div>
                     <div className="text-xs text-sky-400 mt-0.5">{m.resultText}</div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {m.venue} • Tap for squad, staff & ground updates
+                    </div>
                   </div>
                   <span className="rounded-md bg-sky-500/10 border border-sky-500/20 px-2 py-1 text-[10px] font-bold uppercase text-sky-400 shrink-0">
-                    Upcoming
+                    Details →
                   </span>
-                </div>
+                </Link>
               ))}
             </div>
           )}
@@ -116,14 +122,17 @@ export const HomePage: React.FC = () => {
           ) : (
             <div className="space-y-3">
               {historyData.completed.slice(0, 4).map((m) => (
-                <div
+                <Link
                   key={m._id}
-                  className="rounded-xl bg-navy-900/70 border border-white/5 p-3.5 space-y-1.5"
+                  to={`/matches/${m.matchId}`}
+                  className="block rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-electric-500/40 p-3.5 space-y-1.5 transition group"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-200">{m.title}</span>
-                    <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-slate-400">
-                      Completed
+                    <span className="text-xs font-bold text-slate-200 group-hover:text-white transition">
+                      {m.title}
+                    </span>
+                    <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-electric-400">
+                      Scorecard →
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
@@ -136,7 +145,7 @@ export const HomePage: React.FC = () => {
                     </span>
                   </div>
                   <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
-                </div>
+                </Link>
               ))}
             </div>
           )}

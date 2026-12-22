@@ -15,6 +15,7 @@ import { FanChatPage } from './pages/FanChatPage';
 import { AskMatchPage } from './pages/AskMatchPage';
 import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { MatchDetailPage } from './pages/MatchDetailPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,6 +79,7 @@ export const App: React.FC = () => {
             <Route path="/ask" element={<AskMatchPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/matches/:matchId" element={<MatchDetailPage />} />
           </Routes>
         </Layout>
       </BrowserRouter>

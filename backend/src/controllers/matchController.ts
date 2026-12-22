@@ -40,6 +40,23 @@ export async function getMatchHistory(
   }
 }
 
+export async function getMatchHistoryDetail(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const matchId = String(req.params.matchId);
+    const match = await MatchHistory.findOne({ matchId }).lean();
+    if (!match) {
+      throw new NotFoundError('Match details not found');
+    }
+    res.status(200).json({ match });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getMatchBalls(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const matchId = String(req.params.id);
