@@ -2,10 +2,13 @@ import { env } from '../config/env';
 import { logger } from '../utils/logger';
 import { Ball } from '../models/Ball';
 import { IMatch, Match } from '../models/Match';
+import { MatchHistory } from '../models/MatchHistory';
 import { calculateRequiredRunRate, calculateRunRate, formatOvers } from './cricketEngine';
+import { FRANCHISE_ROSTERS } from './teamRosters';
 
 const AI_TIMEOUT_MS = 4500;
 const commentaryCache = new Map<string, string>();
+let groqCooldownUntil = 0;
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AI_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
@@ -19,6 +22,7 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = AI_T
 
 async function callGroq(systemPrompt: string, userPrompt: string, maxTokens = 160): Promise<string | null> {
   if (!env.GROQ_API_KEY) return null;
+  if (Date.now() < groqCooldownUntil) return null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -38,6 +42,12 @@ async function callGroq(systemPrompt: string, userPrompt: string, maxTokens = 16
           max_tokens: maxTokens,
         }),
       });
+
+      if (res.status === 429) {
+        groqCooldownUntil = Date.now() + 60_000;
+        logger.warn('Groq rate limited (429), entering 60s cooldown');
+        return null;
+      }
 
       if (!res.ok) {
         throw new Error(`Groq HTTP ${res.status}`);
@@ -234,7 +244,21 @@ const INSUFFICIENT_DATA_MSG = "I don't have enough match data to answer that que
 
 interface GroundedMatchFacts {
   matchTitle: string;
-  teams: Array<{ name: string; shortName: string; players: string[] }>;
+  venue: string;
+  teams: Array<{
+    name: string;
+    shortName: string;
+    players: string[];
+    squad: Array<{ name: string; role: string }>;
+    staff: {
+      headCoach: string;
+      mentor: string;
+      battingCoach: string;
+      bowlingCoach: string;
+      physiotherapist: string;
+      teamManager: string;
+    } | null;
+  }>;
   battingTeam: string;
   bowlingTeam: string;
   innings: number;
@@ -246,6 +270,7 @@ interface GroundedMatchFacts {
   target: number | null;
   requiredRunRate: number | null;
   runsRequiredToWin: number | null;
+  extras: { wides: number; noBalls: number; byes: number; legByes: number; total: number };
   striker: { name: string; runs: number; balls: number; fours: number; sixes: number } | null;
   nonStriker: { name: string; runs: number; balls: number; fours: number; sixes: number } | null;
   currentBowler: { name: string; overs: string; runs: number; wickets: number } | null;
@@ -253,11 +278,14 @@ interface GroundedMatchFacts {
   topWicketTaker: { name: string; wickets: number; runs: number } | null;
   batsmanStats: Array<{ name: string; runs: number; balls: number; fours: number; sixes: number; out: boolean }>;
   bowlerStats: Array<{ name: string; overs: string; runs: number; wickets: number }>;
+  fallOfWickets: Array<{ wicketNumber: number; runs: number; overs: string; batsman: string; bowler: string }>;
   partnership: { runs: number; balls: number; batsman1: string; batsman2: string };
   totalFours: number;
   totalSixes: number;
   lastOverSummary: string | null;
   innings1Summary: { teamName: string; score: number; wickets: number; overs: string } | null;
+  upcomingMatches: Array<{ title: string; venue: string; resultText: string }>;
+  completedMatches: Array<{ title: string; resultText: string }>;
   resultText: string | null;
 }
 
@@ -289,9 +317,11 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
   );
   const topWicketTaker = sortedBowlers.length > 0 ? sortedBowlers[0] : null;
 
-  const [foursCount, sixesCount] = await Promise.all([
+  const [foursCount, sixesCount, upcomingDocs, completedDocs] = await Promise.all([
     Ball.countDocuments({ matchId: match.matchId, innings: match.innings, batRuns: 4 }),
     Ball.countDocuments({ matchId: match.matchId, innings: match.innings, batRuns: 6 }),
+    MatchHistory.find({ category: 'upcoming' }).sort({ scheduledAt: 1 }).limit(5).lean(),
+    MatchHistory.find({ category: 'completed' }).sort({ scheduledAt: -1 }).limit(5).lean(),
   ]);
 
   let lastOverSummary: string | null = null;
@@ -312,11 +342,17 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
 
   return {
     matchTitle: match.title,
-    teams: match.teams.map((t) => ({
-      name: t.name,
-      shortName: t.shortName,
-      players: t.players,
-    })),
+    venue: 'M. Chinnaswamy Stadium, Bengaluru',
+    teams: match.teams.map((t) => {
+      const roster = FRANCHISE_ROSTERS[t.shortName];
+      return {
+        name: t.name,
+        shortName: t.shortName,
+        players: t.players,
+        squad: roster ? roster.squad : t.players.map((p) => ({ name: p, role: 'Player' })),
+        staff: roster ? roster.staff : null,
+      };
+    }),
     battingTeam,
     bowlingTeam,
     innings: match.innings,
@@ -328,6 +364,7 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
     target: match.target,
     requiredRunRate,
     runsRequiredToWin,
+    extras: match.extras,
     striker: strikerStat
       ? {
           name: strikerStat.name,
@@ -374,6 +411,13 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
       runs: b.runs,
       wickets: b.wickets,
     })),
+    fallOfWickets: match.fallOfWickets.map((f) => ({
+      wicketNumber: f.wicketNumber,
+      runs: f.runs,
+      overs: f.overs,
+      batsman: f.batsman,
+      bowler: f.bowler,
+    })),
     partnership: match.partnership,
     totalFours: foursCount,
     totalSixes: sixesCount,
@@ -386,8 +430,31 @@ async function gatherMatchFacts(match: IMatch): Promise<GroundedMatchFacts> {
           overs: match.innings1Summary.overs,
         }
       : null,
+    upcomingMatches: upcomingDocs.map((u) => ({
+      title: u.title,
+      venue: u.venue,
+      resultText: u.resultText,
+    })),
+    completedMatches: completedDocs.map((c) => ({
+      title: c.title,
+      resultText: c.resultText,
+    })),
     resultText: match.resultText,
   };
+}
+
+function filterTeamsByQuery(
+  teams: GroundedMatchFacts['teams'],
+  q: string
+): GroundedMatchFacts['teams'] {
+  const matched = teams.filter((t) => {
+    const tokens = t.name
+      .toLowerCase()
+      .split(/\s+/)
+      .concat(t.shortName.toLowerCase());
+    return tokens.some((tok) => tok.length >= 3 && q.includes(tok));
+  });
+  return matched.length > 0 ? matched : teams;
 }
 
 function deterministicAnswer(question: string, facts: GroundedMatchFacts): string | null {
@@ -405,6 +472,11 @@ function deterministicAnswer(question: string, facts: GroundedMatchFacts): strin
   if (/top\s*scorer|most\s*runs|highest\s*scorer/.test(q)) {
     if (!facts.topScorer) return INSUFFICIENT_DATA_MSG;
     return `${facts.topScorer.name} is the top scorer in the current innings with ${facts.topScorer.runs} runs off ${facts.topScorer.balls} balls.`;
+  }
+
+  if (/non[\s-]*striker|other\s*bat/.test(q)) {
+    if (!facts.nonStriker) return INSUFFICIENT_DATA_MSG;
+    return `${facts.nonStriker.name} is at the non-striker's end with ${facts.nonStriker.runs} runs off ${facts.nonStriker.balls} balls.`;
   }
 
   if (/current\s*bat|striker|batting\s*now/.test(q)) {
@@ -449,21 +521,114 @@ function deterministicAnswer(question: string, facts: GroundedMatchFacts): strin
     return facts.lastOverSummary || INSUFFICIENT_DATA_MSG;
   }
 
+  if (/coach|mentor|staff|physio|physiotherapist|manager/.test(q)) {
+    const list = filterTeamsByQuery(facts.teams, q);
+    const parts = list
+      .filter((t) => t.staff)
+      .map((t) => {
+        const s = t.staff!;
+        if (/head\s*coach/.test(q) || (/coach/.test(q) && !/batting|bowling/.test(q))) {
+          return `${t.name} Head Coach: ${s.headCoach} (Batting Coach: ${s.battingCoach}, Bowling Coach: ${s.bowlingCoach}, Mentor: ${s.mentor})`;
+        }
+        if (/mentor/.test(q)) {
+          return `${t.name} Team Mentor: ${s.mentor}`;
+        }
+        if (/batting\s*coach/.test(q)) {
+          return `${t.name} Batting Coach: ${s.battingCoach}`;
+        }
+        if (/bowling\s*coach/.test(q)) {
+          return `${t.name} Bowling Coach: ${s.bowlingCoach}`;
+        }
+        if (/physio/.test(q)) {
+          return `${t.name} Physiotherapist: ${s.physiotherapist}`;
+        }
+        if (/manager/.test(q)) {
+          return `${t.name} Team Manager: ${s.teamManager}`;
+        }
+        return `${t.name} Staff — Head Coach: ${s.headCoach}, Mentor: ${s.mentor}, Batting Coach: ${s.battingCoach}, Bowling Coach: ${s.bowlingCoach}, Physio: ${s.physiotherapist}, Manager: ${s.teamManager}`;
+      });
+    return parts.length > 0 ? parts.join(' | ') : INSUFFICIENT_DATA_MSG;
+  }
+
+  if (/captain|skipper|wicketkeeper|keeper/.test(q)) {
+    const list = filterTeamsByQuery(facts.teams, q);
+    const roleFilter = /keeper/.test(q) ? 'Wicketkeeper' : '(C)';
+    const label = /keeper/.test(q) ? 'Wicketkeeper' : 'Captain';
+    return list
+      .map((t) => {
+        const found = t.squad.find((p) => p.role.includes(roleFilter));
+        return found ? `${t.name} ${label}: ${found.name} (${found.role})` : `${t.name}: N/A`;
+      })
+      .join(' | ');
+  }
+
   if (/team\s*members|squad|players|playing\s*xi|roster|lineup/.test(q)) {
-    const matchedTeams = facts.teams.filter((t) => {
-      const tokens = t.name
-        .toLowerCase()
-        .split(/\s+/)
-        .concat(t.shortName.toLowerCase());
-      return tokens.some((tok) => tok.length >= 3 && q.includes(tok));
-    });
-    const list = matchedTeams.length > 0 ? matchedTeams : facts.teams;
+    const list = filterTeamsByQuery(facts.teams, q);
     return list
       .map((t) => `${t.name} (${t.shortName}): ${t.players.join(', ')}`)
       .join(' | ');
   }
 
-  if (/score|status|match/.test(q)) {
+  if (/non[\s-]*striker|other\s*bat/.test(q)) {
+    if (!facts.nonStriker) return INSUFFICIENT_DATA_MSG;
+    return `${facts.nonStriker.name} is at the non-striker's end with ${facts.nonStriker.runs} runs off ${facts.nonStriker.balls} balls.`;
+  }
+
+  if (/extras|wides|no[\s-]*balls|byes|leg[\s-]*byes/.test(q)) {
+    return `Extras conceded in this innings: ${facts.extras.total} (Wides: ${facts.extras.wides}, No-Balls: ${facts.extras.noBalls}, Byes: ${facts.extras.byes}, Leg-Byes: ${facts.extras.legByes}).`;
+  }
+
+  if (/fall\s*of\s*wickets|fow/.test(q)) {
+    if (facts.fallOfWickets.length === 0) return 'No wickets have fallen yet in this innings.';
+    return `Fall of wickets: ${facts.fallOfWickets
+      .map((f) => `${f.runs}/${f.wicketNumber} (${f.batsman}, ${f.overs} ov)`)
+      .join(', ')}.`;
+  }
+
+  if (/first\s*innings|1st\s*innings/.test(q)) {
+    if (!facts.innings1Summary) {
+      return `The 1st innings is currently in progress (${facts.battingTeam} ${facts.score}/${facts.wickets} in ${facts.overs} overs).`;
+    }
+    return `In the 1st innings, ${facts.innings1Summary.teamName} scored ${facts.innings1Summary.score}/${facts.innings1Summary.wickets} in ${facts.innings1Summary.overs} overs.`;
+  }
+
+  if (/venue|where\s*is|ground/.test(q)) {
+    return `This match is being played at ${facts.venue}.`;
+  }
+
+  if (/upcoming|next\s*match|schedule/.test(q)) {
+    if (facts.upcomingMatches.length === 0) return 'No upcoming matches scheduled right now.';
+    return `Upcoming matches: ${facts.upcomingMatches
+      .map((u) => `${u.title} (${u.resultText} at ${u.venue})`)
+      .join(' | ')}`;
+  }
+
+  if (/previous|history|old\s*match|recent.*result|past\s*match/.test(q)) {
+    if (facts.completedMatches.length === 0) return 'No completed match history available yet.';
+    return `Recent results: ${facts.completedMatches
+      .map((c) => `${c.title}: ${c.resultText}`)
+      .join(' | ')}`;
+  }
+
+  // Check if question asks about a specific player's stats
+  const matchedBat = facts.batsmanStats.find((b) => q.includes(b.name.toLowerCase()));
+  const matchedBowl = facts.bowlerStats.find((b) => q.includes(b.name.toLowerCase()));
+  if (matchedBat || matchedBowl) {
+    const parts: string[] = [];
+    if (matchedBat) {
+      parts.push(
+        `${matchedBat.name} batting: ${matchedBat.runs} runs off ${matchedBat.balls} balls (${matchedBat.fours} fours, ${matchedBat.sixes} sixes, ${matchedBat.out ? 'out' : 'not out'})`
+      );
+    }
+    if (matchedBowl) {
+      parts.push(
+        `${matchedBowl.name} bowling: ${matchedBowl.overs} overs, ${matchedBowl.runs} runs, ${matchedBowl.wickets} wicket(s)`
+      );
+    }
+    return parts.join('; ') + '.';
+  }
+
+  if (/score|status|match|who\s*is\s*playing|teams/.test(q)) {
     return `${facts.battingTeam} are ${facts.score}/${facts.wickets} in ${facts.overs} overs (Run Rate: ${facts.runRate}) against ${facts.bowlingTeam}.`;
   }
 
