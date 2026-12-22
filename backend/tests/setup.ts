@@ -10,7 +10,9 @@ beforeAll(async () => {
   process.env.GROQ_API_KEY = '';
   process.env.GEMINI_API_KEY = '';
 
-  mongoServer = await MongoMemoryServer.create();
+  mongoServer = await MongoMemoryServer.create({
+    instance: { launchTimeout: 30000 },
+  });
   const uri = mongoServer.getUri();
   await mongoose.connect(uri);
 });

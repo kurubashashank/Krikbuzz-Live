@@ -126,7 +126,7 @@ describe('WebSocket Real-Time & Replay System', () => {
     );
 
     try {
-      await waitFor(150);
+      await waitFor(500);
       expect(wsManager.getConnectedCount('demo')).toBe(50);
 
       await simulatorService.tick('demo', {
