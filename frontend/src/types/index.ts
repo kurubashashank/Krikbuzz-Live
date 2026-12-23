@@ -51,12 +51,19 @@ export interface RecentBall {
   label: string;
 }
 
+export type MatchFormat = 'T20' | 'ODI' | 'TEST';
+
 export interface MatchData {
   matchId: string;
   title: string;
+  format?: MatchFormat;
   totalOvers: number;
+  maxInnings?: number;
+  venue?: string;
+  day?: number;
+  session?: string;
   teams: TeamInfo[];
-  innings: 1 | 2;
+  innings: number;
   battingTeamIndex: 0 | 1;
   bowlingTeamIndex: 0 | 1;
   status: 'live' | 'innings_break' | 'completed';

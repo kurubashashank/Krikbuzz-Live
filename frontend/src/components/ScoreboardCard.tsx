@@ -49,7 +49,9 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
                 : 'Completed'}
             </span>
             <span className="text-xs text-slate-400 font-medium">
-              T20 • Cycle #{match.cycleNumber}
+              {match.format || 'T20'}
+              {match.format === 'TEST' && match.day ? ` • Day ${match.day}` : ''}
+              {match.session ? ` • ${match.session}` : ''} • Cycle #{match.cycleNumber}
             </span>
           </div>
           {match.target !== null && (

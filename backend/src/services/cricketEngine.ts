@@ -74,7 +74,7 @@ export function shouldRotateStrikeOnDelivery(input: DeliveryInput): boolean {
   return input.batRuns % 2 === 1;
 }
 
-export function generateRandomDelivery(innings: 1 | 2, wickets: number): DeliveryInput {
+export function generateRandomDelivery(innings: number, wickets: number): DeliveryInput {
   const roll = Math.random();
 
   // ~6% chance of wide or no-ball

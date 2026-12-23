@@ -10,6 +10,8 @@ export interface ToastItem {
 interface AppState {
   token: string | null;
   user: AuthUser | null;
+  activeMatchId: string;
+  allMatches: MatchData[];
   match: MatchData | null;
   balls: BallData[];
   lastProcessedSeq: number;
@@ -20,6 +22,8 @@ interface AppState {
 
   setAuth: (token: string, user: AuthUser) => void;
   logout: () => void;
+  setActiveMatchId: (matchId: string) => void;
+  setAllMatches: (matches: MatchData[]) => void;
   setMatch: (match: MatchData) => void;
   setBallsInitial: (balls: BallData[]) => void;
   appendLiveBall: (ball: BallData) => void;
@@ -53,6 +57,8 @@ const initialAuth = loadInitialAuth();
 export const useAppStore = create<AppState>((set, get) => ({
   token: initialAuth.token,
   user: initialAuth.user,
+  activeMatchId: 'demo',
+  allMatches: [],
   match: null,
   balls: [],
   lastProcessedSeq: 0,
@@ -60,6 +66,29 @@ export const useAppStore = create<AppState>((set, get) => ({
   wsStatus: 'disconnected',
   chatMessages: [],
   toasts: [],
+
+  setActiveMatchId: (matchId) => {
+    const { activeMatchId, allMatches } = get();
+    if (activeMatchId === matchId) return;
+    const found = allMatches.find((m) => m.matchId === matchId) || null;
+    set({
+      activeMatchId: matchId,
+      match: found,
+      balls: [],
+      seenSeqs: new Set<number>(),
+      lastProcessedSeq: 0,
+      chatMessages: [],
+    });
+  },
+
+  setAllMatches: (allMatches) => {
+    const { activeMatchId } = get();
+    const active = allMatches.find((m) => m.matchId === activeMatchId);
+    set((state) => ({
+      allMatches,
+      match: active || state.match,
+    }));
+  },
 
   setAuth: (token, user) => {
     try {

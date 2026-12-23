@@ -26,7 +26,7 @@ export function calculatePredictionPoints(
 export async function submitPrediction(params: {
   userId: string;
   matchId: string;
-  innings: 1 | 2;
+  innings: number;
   over: number;
   bucket: PredictionBucket;
 }): Promise<IPrediction> {
@@ -77,7 +77,7 @@ export async function submitPrediction(params: {
 
 export async function scoreCompletedOver(
   matchId: string,
-  innings: 1 | 2,
+  innings: number,
   over: number
 ): Promise<number> {
   const pending = await Prediction.find({

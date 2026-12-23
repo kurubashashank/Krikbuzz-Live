@@ -19,7 +19,7 @@ import { WsBallPayload, wsManager } from './wsManager';
 
 class SimulatorService {
   private timer: NodeJS.Timeout | null = null;
-  private isTicking = false;
+  private tickingMatches = new Set<string>();
   private started = false;
 
   public start(): void {
@@ -28,10 +28,21 @@ class SimulatorService {
 
     const intervalMs = Math.max(1000, env.SIMULATOR_INTERVAL_MS);
     this.timer = setInterval(() => {
-      void this.tick('demo');
+      void this.tickAllLiveMatches();
     }, intervalMs);
 
     logger.info('Automatic ball simulator started', { intervalMs });
+  }
+
+  private async tickAllLiveMatches(): Promise<void> {
+    try {
+      const matches = await Match.find({}, { matchId: 1 }).lean();
+      await Promise.all(matches.map((m) => this.tick(m.matchId)));
+    } catch (err) {
+      logger.error('tickAllLiveMatches error', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   public stop(): void {
@@ -48,31 +59,40 @@ class SimulatorService {
   }
 
   public async tick(matchId = 'demo', forcedDelivery?: DeliveryInput): Promise<IBall | null> {
-    if (this.isTicking) return null;
-    this.isTicking = true;
+    if (this.tickingMatches.has(matchId)) return null;
+    this.tickingMatches.add(matchId);
 
     try {
       const match = await Match.findOne({ matchId });
       if (!match) return null;
       if (match.simulatorPaused && !forcedDelivery) return null;
 
-      // Handle match completed -> start a fresh cycle automatically
+      // Handle match completed -> start a fresh cycle automatically preserving format & teams
       if (match.status === 'completed') {
-        const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1);
+        const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1, {
+          format: match.format,
+          totalOvers: match.totalOvers,
+          maxInnings: match.maxInnings,
+          venue: match.venue,
+          day: match.day,
+          session: match.session,
+          team1Key: match.teams[0]?.shortName,
+          team2Key: match.teams[1]?.shortName,
+        });
         await Match.updateOne({ matchId }, { $set: fresh });
-        await Ball.deleteMany({ matchId }); // Keep demo match clean per cycle while preserving lastSeq
+        await Ball.deleteMany({ matchId }); // Keep match clean per cycle while preserving lastSeq
         wsManager.broadcastEvent(matchId, { type: 'match_reset', cycleNumber: match.cycleNumber + 1 });
         return null;
       }
 
-      // Handle innings break -> start 2nd innings
+      // Handle innings break -> start next innings
       if (match.status === 'innings_break') {
         const newBattingIndex = match.battingTeamIndex === 0 ? 1 : 0;
         const newBowlingIndex = match.bowlingTeamIndex === 0 ? 1 : 0;
         const batTeam = match.teams[newBattingIndex];
         const bowlTeam = match.teams[newBowlingIndex];
 
-        match.innings = 2;
+        match.innings = match.innings + 1;
         match.battingTeamIndex = newBattingIndex;
         match.bowlingTeamIndex = newBowlingIndex;
         match.status = 'live';
@@ -290,24 +310,29 @@ class SimulatorService {
       const maxBalls = match.totalOvers * 6;
       const allOut = match.currentWickets >= 10;
       const oversDone = match.legalBalls >= maxBalls;
+      const maxInnings = match.maxInnings || 2;
 
-      if (match.innings === 1 && (allOut || oversDone)) {
+      if (match.innings < maxInnings && (allOut || oversDone)) {
         const batTeam = match.teams[match.battingTeamIndex];
-        match.target = match.currentScore + 1;
-        match.innings1Summary = {
-          teamName: batTeam.name,
-          shortName: batTeam.shortName,
-          score: match.currentScore,
-          wickets: match.currentWickets,
-          overs: formatOvers(match.legalBalls),
-          legalBalls: match.legalBalls,
-          extras: { ...match.extras },
-          batsmanStats: match.batsmanStats.map((b) => ({ ...b })),
-          bowlerStats: match.bowlerStats.map((b) => ({ ...b })),
-          fallOfWickets: match.fallOfWickets.map((f) => ({ ...f })),
-        };
+        if (match.innings === maxInnings - 1) {
+          match.target = match.currentScore + 1;
+        }
+        if (match.innings === 1) {
+          match.innings1Summary = {
+            teamName: batTeam.name,
+            shortName: batTeam.shortName,
+            score: match.currentScore,
+            wickets: match.currentWickets,
+            overs: formatOvers(match.legalBalls),
+            legalBalls: match.legalBalls,
+            extras: { ...match.extras },
+            batsmanStats: match.batsmanStats.map((b) => ({ ...b })),
+            bowlerStats: match.bowlerStats.map((b) => ({ ...b })),
+            fallOfWickets: match.fallOfWickets.map((f) => ({ ...f })),
+          };
+        }
         match.status = 'innings_break';
-      } else if (match.innings === 2) {
+      } else if (match.innings >= maxInnings) {
         const target = match.target ?? 0;
         if (match.currentScore >= target) {
           const chasingTeam = match.teams[match.battingTeamIndex];
@@ -421,7 +446,7 @@ class SimulatorService {
       });
       return null;
     } finally {
-      this.isTicking = false;
+      this.tickingMatches.delete(matchId);
     }
   }
 

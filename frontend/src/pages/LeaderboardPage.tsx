@@ -3,19 +3,23 @@ import { useQuery } from '@tanstack/react-query';
 import { Trophy, Medal } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 import { LeaderboardEntry } from '../types';
 
 export const LeaderboardPage: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const user = useAppStore((s) => s.user);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['leaderboard', 'demo'],
-    queryFn: () => apiRequest<{ leaderboard: LeaderboardEntry[] }>('/api/matches/demo/leaderboard'),
+    queryKey: ['leaderboard', activeMatchId],
+    queryFn: () =>
+      apiRequest<{ leaderboard: LeaderboardEntry[] }>(`/api/matches/${activeMatchId}/leaderboard`),
     refetchInterval: 5000,
   });
 
   return (
     <div className="space-y-6">
+      <MatchSwitcher />
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">

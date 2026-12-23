@@ -6,7 +6,7 @@ export type PredictionStatus = 'pending' | 'scored';
 export interface IPrediction extends Document {
   userId: Types.ObjectId;
   matchId: string;
-  innings: 1 | 2;
+  innings: number;
   over: number;
   bucket: PredictionBucket;
   actualRuns: number | null;
@@ -19,7 +19,7 @@ const PredictionSchema = new Schema<IPrediction>(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     matchId: { type: String, required: true },
-    innings: { type: Number, enum: [1, 2], required: true },
+    innings: { type: Number, enum: [1, 2, 3, 4], required: true },
     over: { type: Number, required: true, min: 0 },
     bucket: {
       type: String,

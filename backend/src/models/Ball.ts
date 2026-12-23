@@ -5,7 +5,7 @@ export type WicketType = 'bowled' | 'caught' | 'lbw' | 'run_out' | 'stumped' | n
 
 export interface IBall extends Document {
   matchId: string;
-  innings: 1 | 2;
+  innings: number;
   seq: number;
   over: number;
   ball: number;
@@ -25,7 +25,7 @@ export interface IBall extends Document {
 const BallSchema = new Schema<IBall>(
   {
     matchId: { type: String, required: true },
-    innings: { type: Number, enum: [1, 2], required: true },
+    innings: { type: Number, enum: [1, 2, 3, 4], required: true },
     seq: { type: Number, required: true },
     over: { type: Number, required: true },
     ball: { type: Number, required: true },

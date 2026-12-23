@@ -1,7 +1,9 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
 async function startLocalDev() {
-  const mongod = await MongoMemoryServer.create();
+  const mongod = await MongoMemoryServer.create({
+    instance: { launchTimeout: 30000 },
+  });
   const uri = mongod.getUri();
 
   process.env.NODE_ENV = 'development';

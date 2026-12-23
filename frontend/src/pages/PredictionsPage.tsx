@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Lock, CheckCircle2, Target, Clock } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 import { PredictionBucket, PredictionData } from '../types';
 
 const BUCKETS: Array<{ value: PredictionBucket; label: string; desc: string }> = [
@@ -13,6 +14,7 @@ const BUCKETS: Array<{ value: PredictionBucket; label: string; desc: string }> =
 ];
 
 export const PredictionsPage: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const match = useAppStore((s) => s.match);
   const user = useAppStore((s) => s.user);
   const addToast = useAppStore((s) => s.addToast);
@@ -24,9 +26,9 @@ export const PredictionsPage: React.FC = () => {
   const isOverAvailable = Boolean(match && match.status === 'live' && nextOver < match.totalOvers);
 
   const { data: predData, isLoading } = useQuery({
-    queryKey: ['predictions', 'demo', user?._id],
+    queryKey: ['predictions', activeMatchId, user?._id],
     queryFn: () =>
-      apiRequest<{ predictions: PredictionData[] }>('/api/matches/demo/predictions'),
+      apiRequest<{ predictions: PredictionData[] }>(`/api/matches/${activeMatchId}/predictions`),
     enabled: Boolean(user),
     refetchInterval: 5000,
   });
@@ -37,7 +39,7 @@ export const PredictionsPage: React.FC = () => {
 
   const submitMutation = useMutation({
     mutationFn: (bucket: PredictionBucket) =>
-      apiRequest<{ prediction: PredictionData }>('/api/matches/demo/predictions', {
+      apiRequest<{ prediction: PredictionData }>(`/api/matches/${activeMatchId}/predictions`, {
         method: 'POST',
         body: JSON.stringify({
           innings: match?.innings || 1,
@@ -48,8 +50,8 @@ export const PredictionsPage: React.FC = () => {
     onSuccess: () => {
       addToast('success', `Prediction locked in for Over ${nextOver + 1}!`);
       setSelectedBucket(null);
-      void queryClient.invalidateQueries({ queryKey: ['predictions', 'demo'] });
-      void queryClient.invalidateQueries({ queryKey: ['leaderboard', 'demo'] });
+      void queryClient.invalidateQueries({ queryKey: ['predictions', activeMatchId] });
+      void queryClient.invalidateQueries({ queryKey: ['leaderboard', activeMatchId] });
     },
     onError: (err) => {
       addToast('error', err instanceof Error ? err.message : 'Failed to submit prediction');
@@ -60,6 +62,7 @@ export const PredictionsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <MatchSwitcher />
       <div>
         <h1 className="text-2xl font-extrabold text-white">Over-by-Over Predictions</h1>
         <p className="text-xs sm:text-sm text-slate-400">

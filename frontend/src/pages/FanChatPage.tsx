@@ -4,9 +4,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
 import { apiRequest, ApiError } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 import { ChatMessageData } from '../types';
 
 export const FanChatPage: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const user = useAppStore((s) => s.user);
   const chatMessages = useAppStore((s) => s.chatMessages);
   const setChatHistory = useAppStore((s) => s.setChatHistory);
@@ -17,8 +19,8 @@ export const FanChatPage: React.FC = () => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['chat', 'demo'],
-    queryFn: () => apiRequest<{ messages: ChatMessageData[] }>('/api/matches/demo/chat'),
+    queryKey: ['chat', activeMatchId],
+    queryFn: () => apiRequest<{ messages: ChatMessageData[] }>(`/api/matches/${activeMatchId}/chat`),
   });
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export const FanChatPage: React.FC = () => {
 
   const sendMutation = useMutation({
     mutationFn: (messageText: string) =>
-      apiRequest<{ message: ChatMessageData }>('/api/matches/demo/chat', {
+      apiRequest<{ message: ChatMessageData }>(`/api/matches/${activeMatchId}/chat`, {
         method: 'POST',
         body: JSON.stringify({ text: messageText }),
       }),
@@ -60,6 +62,7 @@ export const FanChatPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
+      <MatchSwitcher />
       <div>
         <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
           <MessageSquare className="h-6 w-6 text-sky-400" />

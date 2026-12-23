@@ -44,12 +44,19 @@ export interface IRecentBall {
   label: string;
 }
 
+export type MatchFormat = 'T20' | 'ODI' | 'TEST';
+
 export interface IMatch extends Document {
   matchId: string;
   title: string;
+  format: MatchFormat;
   totalOvers: number;
+  maxInnings: number;
+  venue: string;
+  day?: number;
+  session?: string;
   teams: ITeamInfo[];
-  innings: 1 | 2;
+  innings: number;
   battingTeamIndex: 0 | 1;
   bowlingTeamIndex: 0 | 1;
   status: 'live' | 'innings_break' | 'completed';
@@ -109,7 +116,12 @@ const MatchSchema = new Schema<IMatch>(
   {
     matchId: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
+    format: { type: String, enum: ['T20', 'ODI', 'TEST'], default: 'T20' },
     totalOvers: { type: Number, default: 20 },
+    maxInnings: { type: Number, default: 2 },
+    venue: { type: String, default: 'M. Chinnaswamy Stadium, Bengaluru' },
+    day: { type: Number },
+    session: { type: String },
     teams: [
       {
         name: { type: String, required: true },
@@ -119,7 +131,7 @@ const MatchSchema = new Schema<IMatch>(
         bowlingOrder: [{ type: String }],
       },
     ],
-    innings: { type: Number, enum: [1, 2], default: 1 },
+    innings: { type: Number, default: 1 },
     battingTeamIndex: { type: Number, enum: [0, 1], default: 0 },
     bowlingTeamIndex: { type: Number, enum: [0, 1], default: 1 },
     status: {

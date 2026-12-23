@@ -27,38 +27,60 @@ const queryClient = new QueryClient({
 });
 
 const MatchStreamBootstrap: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
+  const setAllMatches = useAppStore((s) => s.setAllMatches);
   const setMatch = useAppStore((s) => s.setMatch);
   const setBallsInitial = useAppStore((s) => s.setBallsInitial);
 
   useEffect(() => {
     let active = true;
 
+    async function loadMatches() {
+      try {
+        const matchesRes = await apiRequest<{ matches: MatchData[] }>('/api/matches');
+        if (!active) return;
+        setAllMatches(matchesRes.matches);
+        const current =
+          matchesRes.matches.find((m) => m.matchId === activeMatchId) || matchesRes.matches[0];
+        if (current) setMatch(current);
+      } catch {
+        // Ignore transient errors
+      }
+    }
+
     async function bootstrap() {
       try {
         const [matchesRes, ballsRes] = await Promise.all([
           apiRequest<{ matches: MatchData[] }>('/api/matches'),
-          apiRequest<{ balls: BallData[] }>('/api/matches/demo/balls?since=0'),
+          apiRequest<{ balls: BallData[] }>(`/api/matches/${activeMatchId}/balls?since=0`),
         ]);
         if (!active) return;
 
-        const demo = matchesRes.matches.find((m) => m.matchId === 'demo') || matchesRes.matches[0];
-        if (demo) setMatch(demo);
+        setAllMatches(matchesRes.matches);
+        const current =
+          matchesRes.matches.find((m) => m.matchId === activeMatchId) || matchesRes.matches[0];
+        if (current) setMatch(current);
         if (ballsRes.balls) setBallsInitial(ballsRes.balls);
       } catch {
         // Will retry via WebSocket or user refresh
       } finally {
         if (active) {
-          matchWsClient.connect('demo');
+          matchWsClient.connect(activeMatchId);
         }
       }
     }
 
     void bootstrap();
+    const poll = window.setInterval(() => {
+      void loadMatches();
+    }, 4000);
+
     return () => {
       active = false;
+      window.clearInterval(poll);
       matchWsClient.disconnect();
     };
-  }, [setMatch, setBallsInitial]);
+  }, [activeMatchId, setAllMatches, setMatch, setBallsInitial]);
 
   return null;
 };

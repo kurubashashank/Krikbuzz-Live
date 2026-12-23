@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Sparkles, Send, Bot, User as UserIcon } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 
 interface QAItem {
   id: string;
@@ -20,6 +21,7 @@ const SUGGESTED_QUESTIONS = [
 ];
 
 export const AskMatchPage: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const addToast = useAppStore((s) => s.addToast);
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<QAItem[]>([
@@ -32,7 +34,7 @@ export const AskMatchPage: React.FC = () => {
 
   const askMutation = useMutation({
     mutationFn: (q: string) =>
-      apiRequest<{ answer: string }>('/api/matches/demo/ask', {
+      apiRequest<{ answer: string }>(`/api/matches/${activeMatchId}/ask`, {
         method: 'POST',
         body: JSON.stringify({ question: q }),
       }),
@@ -62,6 +64,7 @@ export const AskMatchPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      <MatchSwitcher />
       <div>
         <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
           <Sparkles className="h-6 w-6 text-electric-400" />

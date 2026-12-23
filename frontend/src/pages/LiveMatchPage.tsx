@@ -4,8 +4,10 @@ import { Play, Pause, RotateCcw, Zap } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
+import { MatchSwitcher } from '../components/MatchSwitcher';
 
 export const LiveMatchPage: React.FC = () => {
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const match = useAppStore((s) => s.match);
   const balls = useAppStore((s) => s.balls);
   const user = useAppStore((s) => s.user);
@@ -27,7 +29,7 @@ export const LiveMatchPage: React.FC = () => {
   const handleAdminAction = async (action: 'tick' | 'pause' | 'resume' | 'reset') => {
     setAdminBusy(true);
     try {
-      await apiRequest('/api/matches/demo/simulate', {
+      await apiRequest(`/api/matches/${activeMatchId}/simulate`, {
         method: 'POST',
         body: JSON.stringify({ action }),
       });
@@ -56,6 +58,8 @@ export const LiveMatchPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <MatchSwitcher />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-white">{match.title}</h1>

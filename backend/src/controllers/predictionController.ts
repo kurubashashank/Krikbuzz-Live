@@ -7,7 +7,7 @@ import { getMatchLeaderboard, submitPrediction } from '../services/predictionSer
 import { NotFoundError } from '../utils/errors';
 
 export const predictionSchema = z.object({
-  innings: z.union([z.literal(1), z.literal(2)]),
+  innings: z.number().int().min(1).max(4),
   over: z.number().int().min(0),
   bucket: z.enum(['0-5', '6-10', '11+']),
 });

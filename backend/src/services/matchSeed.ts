@@ -26,16 +26,55 @@ export const DEMO_TEAMS: ITeamInfo[] = [
 export function buildFreshMatchState(
   matchId = 'demo',
   lastSeq = 0,
-  cycleNumber = 1
+  cycleNumber = 1,
+  options?: {
+    format?: 'T20' | 'ODI' | 'TEST';
+    totalOvers?: number;
+    maxInnings?: number;
+    venue?: string;
+    day?: number;
+    session?: string;
+    team1Key?: string;
+    team2Key?: string;
+  }
 ): Partial<IMatch> {
-  const battingTeam = DEMO_TEAMS[0];
-  const bowlingTeam = DEMO_TEAMS[1];
+  const format = options?.format || 'T20';
+  const totalOvers = options?.totalOvers ?? (format === 'ODI' ? 50 : format === 'TEST' ? 90 : 20);
+  const maxInnings = options?.maxInnings ?? (format === 'TEST' ? 4 : 2);
+
+  const r1 = FRANCHISE_ROSTERS[options?.team1Key || 'BLR'] || FRANCHISE_ROSTERS.BLR;
+  const r2 = FRANCHISE_ROSTERS[options?.team2Key || 'MUM'] || FRANCHISE_ROSTERS.MUM;
+
+  const teams: ITeamInfo[] = [
+    {
+      name: r1.name,
+      shortName: r1.shortName,
+      color: r1.color,
+      players: r1.squad.slice(0, 11).map((p) => p.name),
+      bowlingOrder: r1.squad.slice(6, 11).map((p) => p.name),
+    },
+    {
+      name: r2.name,
+      shortName: r2.shortName,
+      color: r2.color,
+      players: r2.squad.slice(0, 11).map((p) => p.name),
+      bowlingOrder: r2.squad.slice(6, 11).map((p) => p.name),
+    },
+  ];
+
+  const battingTeam = teams[0];
+  const bowlingTeam = teams[1];
 
   return {
     matchId,
-    title: 'Bengaluru Blasters vs Mumbai Mavericks',
-    totalOvers: 20,
-    teams: DEMO_TEAMS,
+    title: `${r1.name} vs ${r2.name}`,
+    format,
+    totalOvers,
+    maxInnings,
+    venue: options?.venue || 'M. Chinnaswamy Stadium, Bengaluru',
+    day: options?.day,
+    session: options?.session,
+    teams,
     innings: 1,
     battingTeamIndex: 0,
     bowlingTeamIndex: 1,
@@ -257,12 +296,58 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     );
   }
 
-  const existing = await Match.findOne({ matchId: 'demo' });
-  if (existing) return existing;
+  const liveMatchConfigs = [
+    {
+      matchId: 'demo',
+      format: 'T20' as const,
+      totalOvers: 20,
+      maxInnings: 2,
+      venue: 'M. Chinnaswamy Stadium, Bengaluru',
+      team1Key: 'BLR',
+      team2Key: 'MUM',
+    },
+    {
+      matchId: 't20-live-2',
+      format: 'T20' as const,
+      totalOvers: 20,
+      maxInnings: 2,
+      venue: 'MA Chidambaram Stadium, Chennai',
+      team1Key: 'CHE',
+      team2Key: 'DEL',
+    },
+    {
+      matchId: 'odi-live-1',
+      format: 'ODI' as const,
+      totalOvers: 50,
+      maxInnings: 2,
+      venue: 'Wankhede Stadium, Mumbai',
+      team1Key: 'IND',
+      team2Key: 'AUS',
+    },
+    {
+      matchId: 'test-live-1',
+      format: 'TEST' as const,
+      totalOvers: 90,
+      maxInnings: 4,
+      venue: "Lord's Cricket Ground, London",
+      day: 2,
+      session: 'Session 2',
+      team1Key: 'ENG',
+      team2Key: 'RSA',
+    },
+  ];
 
-  const created = await Match.create(buildFreshMatchState('demo', 0, 1));
-  logger.info('Seeded permanent demo match');
-  return created;
+  let demoMatch: IMatch | null = null;
+  for (const cfg of liveMatchConfigs) {
+    let m = await Match.findOne({ matchId: cfg.matchId });
+    if (!m) {
+      m = await Match.create(buildFreshMatchState(cfg.matchId, 0, 1, cfg));
+      logger.info('Seeded live match', { matchId: cfg.matchId, format: cfg.format });
+    }
+    if (cfg.matchId === 'demo') demoMatch = m;
+  }
+
+  return demoMatch!;
 }
 
 export async function ensureDefaultAdmin(): Promise<void> {
