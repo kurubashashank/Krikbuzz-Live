@@ -5,6 +5,7 @@ import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare, Calendar, H
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
+import { FilterDropdown } from '../components/FilterDropdown';
 import { LeaderboardEntry, MatchCategory, MatchFormat, MatchHistoryItem } from '../types';
 
 const CATEGORIES: Array<'All' | MatchCategory> = [
@@ -122,46 +123,28 @@ export const HomePage: React.FC = () => {
             </span>
           </div>
 
-          {/* Separate Type Filter */}
-          <div className="glass-card rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-              Type:
-            </span>
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
-                  categoryFilter === cat
-                    ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
-                    : 'bg-navy-900/70 text-slate-300 border-white/10 hover:border-white/25'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* Separate Format Filter */}
-          <div className="glass-card rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-              Format:
-            </span>
-            {FORMATS.map((fmt) => (
-              <button
-                key={fmt}
-                type="button"
-                onClick={() => setFormatFilter(fmt)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-mono font-bold border transition ${
-                  formatFilter === fmt
-                    ? 'bg-sky-500 text-navy-950 border-sky-400'
-                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
-                }`}
-              >
-                {fmt}
-              </button>
-            ))}
+          {/* Separate Dropdown Filters (Type & Format) */}
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterDropdown
+              label="Type"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              accent="green"
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: c === 'All' ? 'All Types' : c,
+              }))}
+            />
+            <FilterDropdown
+              label="Format"
+              value={formatFilter}
+              onChange={setFormatFilter}
+              accent="sky"
+              options={FORMATS.map((f) => ({
+                value: f,
+                label: f === 'All' ? 'All Formats' : f,
+              }))}
+            />
           </div>
 
           {matchesByFormat.length === 0 ? (
@@ -269,27 +252,21 @@ export const HomePage: React.FC = () => {
       {/* Upcoming & Completed Matches History (Each with its own separate filter) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Calendar className="h-4 w-4 text-sky-400" />
               Upcoming Matches
             </h2>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setUpcomingFilter(cat)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border transition ${
-                  upcomingFilter === cat
-                    ? 'bg-sky-500 text-navy-950 border-sky-400 font-bold'
-                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            <FilterDropdown
+              label="Type"
+              value={upcomingFilter}
+              onChange={setUpcomingFilter}
+              accent="sky"
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: c === 'All' ? 'All' : c,
+              }))}
+            />
           </div>
           {(() => {
             const items = (historyData?.upcoming || []).filter(
@@ -330,27 +307,21 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="glass-card rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <History className="h-4 w-4 text-electric-400" />
               Recent Results & History
             </h2>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCompletedFilter(cat)}
-                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border transition ${
-                  completedFilter === cat
-                    ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
-                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
+            <FilterDropdown
+              label="Type"
+              value={completedFilter}
+              onChange={setCompletedFilter}
+              accent="green"
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: c === 'All' ? 'All' : c,
+              }))}
+            />
           </div>
           {(() => {
             const items = (historyData?.completed || []).filter(
