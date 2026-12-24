@@ -216,6 +216,8 @@ export interface MatchHistoryItem {
   matchId: string;
   title: string;
   category: 'upcoming' | 'completed';
+  format?: MatchFormat;
+  matchCategory?: MatchCategory;
   venue: string;
   playerOfTheMatch?: string;
   team1: {
