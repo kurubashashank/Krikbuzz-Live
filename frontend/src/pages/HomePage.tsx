@@ -1,11 +1,20 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare, Calendar, History } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
-import { LeaderboardEntry, MatchHistoryItem } from '../types';
+import { LeaderboardEntry, MatchCategory, MatchFormat, MatchHistoryItem } from '../types';
+
+const CATEGORIES: Array<'All' | MatchCategory> = [
+  'All',
+  'International',
+  'League',
+  'Domestic',
+  'Women',
+];
+const FORMATS: Array<'All' | MatchFormat> = ['All', 'T20', 'ODI', 'TEST'];
 
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
@@ -14,6 +23,15 @@ export const HomePage: React.FC = () => {
   const allMatches = useAppStore((s) => s.allMatches);
   const match = useAppStore((s) => s.match);
   const balls = useAppStore((s) => s.balls);
+
+  const [categoryFilter, setCategoryFilter] = useState<'All' | MatchCategory>('All');
+  const [formatFilter, setFormatFilter] = useState<'All' | MatchFormat>('All');
+
+  const filteredMatches = allMatches.filter((m) => {
+    const catOk = categoryFilter === 'All' || (m.matchCategory || 'League') === categoryFilter;
+    const fmtOk = formatFilter === 'All' || (m.format || 'T20') === formatFilter;
+    return catOk && fmtOk;
+  });
 
   const { data: lbData } = useQuery({
     queryKey: ['leaderboard', activeMatchId],
@@ -82,69 +100,133 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
-      {/* All Live Matches Across Formats (T20, ODI, TEST) */}
+      {/* All Live Matches Across Categories & Formats */}
       {allMatches.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Radio className="h-4 w-4 text-electric-400 animate-pulse" />
-              Live Matches Across Formats
+              Live Matches
             </h2>
-            <span className="text-xs text-slate-400">{allMatches.length} Active Streams</span>
+            <span className="text-xs text-slate-400">
+              {filteredMatches.length} of {allMatches.length} active
+            </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {allMatches.map((m) => {
-              const bat = m.teams[m.battingTeamIndex];
-              const bowl = m.teams[m.bowlingTeamIndex];
-              const fmt = m.format || 'T20';
-              const isSelected = m.matchId === activeMatchId;
-              const fmtColor =
-                fmt === 'TEST'
-                  ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                  : fmt === 'ODI'
-                  ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                  : 'bg-electric-500/15 text-electric-400 border-electric-500/30';
 
-              return (
+          {/* Category & Format Filter Bars */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CATEGORIES.map((cat) => (
                 <button
-                  key={m.matchId}
+                  key={cat}
                   type="button"
-                  onClick={() => {
-                    setActiveMatchId(m.matchId);
-                    navigate('/live');
-                  }}
-                  className={`text-left glass-card rounded-2xl p-4 border transition group ${
-                    isSelected
-                      ? 'border-electric-500/60 bg-navy-800/90'
-                      : 'border-white/10 hover:border-electric-500/40'
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
+                    categoryFilter === cat
+                      ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
+                      : 'bg-navy-900/70 text-slate-300 border-white/10 hover:border-white/25'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold border ${fmtColor}`}>
-                      {fmt}
-                    </span>
-                    <span className="text-[10px] font-semibold text-electric-400 uppercase">
-                      {m.status === 'live' ? `Inn ${m.innings} • Live` : m.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                  <div className="text-xs font-bold text-slate-300 truncate">
-                    {bat?.shortName} vs {bowl?.shortName}
-                  </div>
-                  <div className="mt-1.5 flex items-baseline gap-2">
-                    <span className="text-xl font-extrabold font-mono text-white">
-                      {m.currentScore}/{m.currentWickets}
-                    </span>
-                    <span className="text-xs font-mono text-slate-400">
-                      ({formatOversDisplay(m.legalBalls)} ov)
-                    </span>
-                  </div>
-                  <div className="mt-2 text-[11px] text-slate-400 truncate group-hover:text-electric-400 transition">
-                    {m.venue || m.title} →
-                  </div>
+                  {cat}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {FORMATS.map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setFormatFilter(fmt)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-mono font-bold border transition ${
+                    formatFilter === fmt
+                      ? 'bg-sky-500 text-navy-950 border-sky-400'
+                      : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
+                  }`}
+                >
+                  {fmt}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {filteredMatches.length === 0 ? (
+            <div className="glass-card rounded-2xl p-6 text-center space-y-2">
+              <p className="text-sm text-slate-400">
+                No live {formatFilter !== 'All' ? formatFilter : ''} matches in {categoryFilter}.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setCategoryFilter('All');
+                  setFormatFilter('All');
+                }}
+                className="text-xs font-bold text-electric-400 hover:underline"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredMatches.map((m) => {
+                const bat = m.teams[m.battingTeamIndex];
+                const bowl = m.teams[m.bowlingTeamIndex];
+                const fmt = m.format || 'T20';
+                const cat = m.matchCategory || 'League';
+                const isSelected = m.matchId === activeMatchId;
+                const fmtColor =
+                  fmt === 'TEST'
+                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                    : fmt === 'ODI'
+                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    : 'bg-electric-500/15 text-electric-400 border-electric-500/30';
+
+                return (
+                  <button
+                    key={m.matchId}
+                    type="button"
+                    onClick={() => {
+                      setActiveMatchId(m.matchId);
+                      navigate('/live');
+                    }}
+                    className={`text-left glass-card rounded-2xl p-4 border transition group ${
+                      isSelected
+                        ? 'border-electric-500/60 bg-navy-800/90'
+                        : 'border-white/10 hover:border-electric-500/40'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold border ${fmtColor}`}>
+                          {fmt}
+                        </span>
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          {cat}
+                        </span>
+                      </div>
+                      <span className="text-[10px] font-semibold text-electric-400 uppercase">
+                        {m.status === 'live' ? `Inn ${m.innings} • Live` : m.status.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold text-slate-200 truncate">
+                      {bat?.name} vs {bowl?.name}
+                    </div>
+                    <div className="mt-1.5 flex items-baseline gap-2">
+                      <span className="text-xl font-extrabold font-mono text-white">
+                        {m.currentScore}/{m.currentWickets}
+                      </span>
+                      <span className="text-xs font-mono text-slate-400">
+                        ({formatOversDisplay(m.legalBalls)} ov)
+                      </span>
+                    </div>
+                    <div className="mt-2 text-[11px] text-slate-400 truncate group-hover:text-electric-400 transition">
+                      {m.venue || m.title} →
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

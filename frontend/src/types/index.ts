@@ -52,11 +52,13 @@ export interface RecentBall {
 }
 
 export type MatchFormat = 'T20' | 'ODI' | 'TEST';
+export type MatchCategory = 'International' | 'League' | 'Domestic' | 'Women';
 
 export interface MatchData {
   matchId: string;
   title: string;
   format?: MatchFormat;
+  matchCategory?: MatchCategory;
   totalOvers: number;
   maxInnings?: number;
   venue?: string;

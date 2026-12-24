@@ -45,11 +45,13 @@ export interface IRecentBall {
 }
 
 export type MatchFormat = 'T20' | 'ODI' | 'TEST';
+export type MatchCategory = 'International' | 'League' | 'Domestic' | 'Women';
 
 export interface IMatch extends Document {
   matchId: string;
   title: string;
   format: MatchFormat;
+  matchCategory: MatchCategory;
   totalOvers: number;
   maxInnings: number;
   venue: string;
@@ -117,6 +119,11 @@ const MatchSchema = new Schema<IMatch>(
     matchId: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
     format: { type: String, enum: ['T20', 'ODI', 'TEST'], default: 'T20' },
+    matchCategory: {
+      type: String,
+      enum: ['International', 'League', 'Domestic', 'Women'],
+      default: 'League',
+    },
     totalOvers: { type: Number, default: 20 },
     maxInnings: { type: Number, default: 2 },
     venue: { type: String, default: 'M. Chinnaswamy Stadium, Bengaluru' },

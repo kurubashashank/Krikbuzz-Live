@@ -29,6 +29,7 @@ export function buildFreshMatchState(
   cycleNumber = 1,
   options?: {
     format?: 'T20' | 'ODI' | 'TEST';
+    matchCategory?: 'International' | 'League' | 'Domestic' | 'Women';
     totalOvers?: number;
     maxInnings?: number;
     venue?: string;
@@ -39,6 +40,7 @@ export function buildFreshMatchState(
   }
 ): Partial<IMatch> {
   const format = options?.format || 'T20';
+  const matchCategory = options?.matchCategory || 'League';
   const totalOvers = options?.totalOvers ?? (format === 'ODI' ? 50 : format === 'TEST' ? 90 : 20);
   const maxInnings = options?.maxInnings ?? (format === 'TEST' ? 4 : 2);
 
@@ -69,6 +71,7 @@ export function buildFreshMatchState(
     matchId,
     title: `${r1.name} vs ${r2.name}`,
     format,
+    matchCategory,
     totalOvers,
     maxInnings,
     venue: options?.venue || 'M. Chinnaswamy Stadium, Bengaluru',
@@ -300,6 +303,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     {
       matchId: 'demo',
       format: 'T20' as const,
+      matchCategory: 'League' as const,
       totalOvers: 20,
       maxInnings: 2,
       venue: 'M. Chinnaswamy Stadium, Bengaluru',
@@ -309,6 +313,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     {
       matchId: 't20-live-2',
       format: 'T20' as const,
+      matchCategory: 'League' as const,
       totalOvers: 20,
       maxInnings: 2,
       venue: 'MA Chidambaram Stadium, Chennai',
@@ -318,6 +323,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     {
       matchId: 'odi-live-1',
       format: 'ODI' as const,
+      matchCategory: 'International' as const,
       totalOvers: 50,
       maxInnings: 2,
       venue: 'Wankhede Stadium, Mumbai',
@@ -327,6 +333,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     {
       matchId: 'test-live-1',
       format: 'TEST' as const,
+      matchCategory: 'International' as const,
       totalOvers: 90,
       maxInnings: 4,
       venue: "Lord's Cricket Ground, London",
@@ -334,6 +341,28 @@ export async function ensureDemoMatch(): Promise<IMatch> {
       session: 'Session 2',
       team1Key: 'ENG',
       team2Key: 'RSA',
+    },
+    {
+      matchId: 'women-live-1',
+      format: 'T20' as const,
+      matchCategory: 'Women' as const,
+      totalOvers: 20,
+      maxInnings: 2,
+      venue: 'DY Patil Stadium, Navi Mumbai',
+      team1Key: 'IND_W',
+      team2Key: 'AUS_W',
+    },
+    {
+      matchId: 'domestic-live-1',
+      format: 'TEST' as const,
+      matchCategory: 'Domestic' as const,
+      totalOvers: 90,
+      maxInnings: 4,
+      venue: 'KSCA Stadium, Hubballi',
+      day: 3,
+      session: 'Morning Session',
+      team1Key: 'KAR',
+      team2Key: 'MAH',
     },
   ];
 
@@ -343,6 +372,9 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     if (!m) {
       m = await Match.create(buildFreshMatchState(cfg.matchId, 0, 1, cfg));
       logger.info('Seeded live match', { matchId: cfg.matchId, format: cfg.format });
+    } else if (!m.matchCategory) {
+      m.matchCategory = cfg.matchCategory;
+      await m.save();
     }
     if (cfg.matchId === 'demo') demoMatch = m;
   }

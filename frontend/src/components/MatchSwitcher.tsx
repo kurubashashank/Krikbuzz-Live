@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronDown, Radio } from 'lucide-react';
 import { useAppStore } from '../store/useAppStore';
 import { formatOversDisplay } from './ScoreboardCard';
 
@@ -6,46 +7,79 @@ export const MatchSwitcher: React.FC = () => {
   const allMatches = useAppStore((s) => s.allMatches);
   const activeMatchId = useAppStore((s) => s.activeMatchId);
   const setActiveMatchId = useAppStore((s) => s.setActiveMatchId);
+  const [open, setOpen] = useState(false);
 
   if (allMatches.length <= 1) return null;
 
-  return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1">
-      {allMatches.map((m) => {
-        const isActive = m.matchId === activeMatchId;
-        const bat = m.teams[m.battingTeamIndex];
-        const bowl = m.teams[m.bowlingTeamIndex];
-        const fmt = m.format || 'T20';
-        const fmtBadge =
-          fmt === 'TEST'
-            ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
-            : fmt === 'ODI'
-            ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
-            : 'bg-electric-500/20 text-electric-400 border-electric-500/30';
+  const current = allMatches.find((m) => m.matchId === activeMatchId) || allMatches[0];
+  const curBat = current?.teams[current.battingTeamIndex];
+  const curBowl = current?.teams[current.bowlingTeamIndex];
 
-        return (
-          <button
-            key={m.matchId}
-            type="button"
-            onClick={() => setActiveMatchId(m.matchId)}
-            className={`shrink-0 flex items-center gap-2 rounded-xl px-3 py-2 text-xs border transition ${
-              isActive
-                ? 'bg-navy-800 border-electric-500/60 text-white shadow-md shadow-electric-500/10'
-                : 'bg-navy-900/70 border-white/10 text-slate-400 hover:text-white hover:border-white/25'
-            }`}
-          >
-            <span className={`rounded px-1.5 py-0.5 text-[10px] font-extrabold border ${fmtBadge}`}>
-              {fmt}
-            </span>
-            <span className="font-bold">
-              {bat?.shortName} vs {bowl?.shortName}
-            </span>
-            <span className="font-mono text-[11px] text-slate-300">
-              {m.currentScore}/{m.currentWickets} ({formatOversDisplay(m.legalBalls)})
-            </span>
-          </button>
-        );
-      })}
+  return (
+    <div className="relative inline-block">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-2.5 rounded-xl bg-navy-800/90 hover:bg-navy-800 border border-white/10 hover:border-electric-500/40 px-3.5 py-2 text-xs transition"
+      >
+        <span className="h-2 w-2 rounded-full bg-electric-500 animate-pulse" />
+        <span className="rounded bg-electric-500/15 text-electric-400 border border-electric-500/30 px-1.5 py-0.5 text-[10px] font-extrabold">
+          {current?.format || 'T20'}
+        </span>
+        {current?.matchCategory && (
+          <span className="hidden sm:inline text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {current.matchCategory}
+          </span>
+        )}
+        <span className="font-bold text-white">
+          {curBat?.shortName} vs {curBowl?.shortName}
+        </span>
+        <ChevronDown className={`h-3.5 w-3.5 text-slate-400 transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div className="absolute left-0 mt-2 w-80 sm:w-96 z-40 glass-card rounded-2xl p-2 shadow-2xl border border-white/15 space-y-1">
+          <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <Radio className="h-3 w-3 text-electric-400" />
+            Switch Live Match
+          </div>
+          {allMatches.map((m) => {
+            const isActive = m.matchId === activeMatchId;
+            const bat = m.teams[m.battingTeamIndex];
+            const bowl = m.teams[m.bowlingTeamIndex];
+            return (
+              <button
+                key={m.matchId}
+                type="button"
+                onClick={() => {
+                  setActiveMatchId(m.matchId);
+                  setOpen(false);
+                }}
+                className={`w-full text-left flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition ${
+                  isActive
+                    ? 'bg-electric-500/15 text-white border border-electric-500/30'
+                    : 'text-slate-300 hover:bg-white/5 border border-transparent'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-extrabold text-electric-400">
+                      {m.format || 'T20'}
+                    </span>
+                    <span className="text-[10px] text-slate-400">• {m.matchCategory || 'League'}</span>
+                  </div>
+                  <div className="font-bold truncate">
+                    {bat?.shortName} vs {bowl?.shortName}
+                  </div>
+                </div>
+                <div className="font-mono text-xs font-bold text-slate-200 shrink-0">
+                  {m.currentScore}/{m.currentWickets} ({formatOversDisplay(m.legalBalls)})
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

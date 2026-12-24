@@ -42,6 +42,8 @@ export interface IMatchHistory extends Document {
   matchId: string;
   title: string;
   category: 'upcoming' | 'completed';
+  format: 'T20' | 'ODI' | 'TEST';
+  matchCategory: 'International' | 'League' | 'Domestic' | 'Women';
   venue: string;
   playerOfTheMatch?: string;
   team1: {
@@ -142,6 +144,12 @@ const MatchHistorySchema = new Schema<IMatchHistory>(
     matchId: { type: String, required: true, unique: true, index: true },
     title: { type: String, required: true },
     category: { type: String, enum: ['upcoming', 'completed'], required: true },
+    format: { type: String, enum: ['T20', 'ODI', 'TEST'], default: 'T20' },
+    matchCategory: {
+      type: String,
+      enum: ['International', 'League', 'Domestic', 'Women'],
+      default: 'League',
+    },
     venue: { type: String, default: 'Krikbuzz National Stadium' },
     playerOfTheMatch: { type: String },
     team1: TeamDetailSchema,

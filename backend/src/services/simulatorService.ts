@@ -71,6 +71,7 @@ class SimulatorService {
       if (match.status === 'completed') {
         const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1, {
           format: match.format,
+          matchCategory: match.matchCategory,
           totalOvers: match.totalOvers,
           maxInnings: match.maxInnings,
           venue: match.venue,
