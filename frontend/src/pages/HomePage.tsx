@@ -26,6 +26,8 @@ export const HomePage: React.FC = () => {
 
   const [categoryFilter, setCategoryFilter] = useState<'All' | MatchCategory>('All');
   const [formatFilter, setFormatFilter] = useState<'All' | MatchFormat>('All');
+  const [upcomingFilter, setUpcomingFilter] = useState<'All' | MatchCategory>('All');
+  const [completedFilter, setCompletedFilter] = useState<'All' | MatchCategory>('All');
 
   const filteredMatches = allMatches.filter((m) => {
     const catOk = categoryFilter === 'All' || (m.matchCategory || 'League') === categoryFilter;
@@ -120,51 +122,46 @@ export const HomePage: React.FC = () => {
             </span>
           </div>
 
-          {/* Separate Category & Format Filter Rows */}
-          <div className="glass-card rounded-2xl p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 w-16 shrink-0">
-                Type
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategoryFilter(cat)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
-                      categoryFilter === cat
-                        ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
-                        : 'bg-navy-900/70 text-slate-300 border-white/10 hover:border-white/25'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Separate Type Filter */}
+          <div className="glass-card rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+              Type:
+            </span>
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition ${
+                  categoryFilter === cat
+                    ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
+                    : 'bg-navy-900/70 text-slate-300 border-white/10 hover:border-white/25'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
 
-            <div className="border-t border-white/5 pt-3 flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 w-16 shrink-0">
-                Format
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {FORMATS.map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    onClick={() => setFormatFilter(fmt)}
-                    className={`rounded-lg px-3 py-1 text-xs font-mono font-bold border transition ${
-                      formatFilter === fmt
-                        ? 'bg-sky-500 text-navy-950 border-sky-400'
-                        : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
-                    }`}
-                  >
-                    {fmt}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Separate Format Filter */}
+          <div className="glass-card rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+              Format:
+            </span>
+            {FORMATS.map((fmt) => (
+              <button
+                key={fmt}
+                type="button"
+                onClick={() => setFormatFilter(fmt)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-mono font-bold border transition ${
+                  formatFilter === fmt
+                    ? 'bg-sky-500 text-navy-950 border-sky-400'
+                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
+                }`}
+              >
+                {fmt}
+              </button>
+            ))}
           </div>
 
           {matchesByFormat.length === 0 ? (
@@ -269,78 +266,134 @@ export const HomePage: React.FC = () => {
         </div>
       )}
 
-      {/* Upcoming & Completed Matches History */}
+      {/* Upcoming & Completed Matches History (Each with its own separate filter) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="glass-card rounded-2xl p-5">
-          <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
-            <Calendar className="h-4 w-4 text-sky-400" />
-            Upcoming Matches
-          </h2>
-          {!historyData?.upcoming || historyData.upcoming.length === 0 ? (
-            <p className="text-sm text-slate-400 py-4 text-center">No upcoming fixtures scheduled.</p>
-          ) : (
-            <div className="space-y-3">
-              {historyData.upcoming.map((m) => (
-                <Link
-                  key={m._id}
-                  to={`/matches/${m.matchId}`}
-                  className="rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-sky-500/40 p-3.5 flex items-center justify-between gap-3 transition group"
-                >
-                  <div>
-                    <div className="text-sm font-bold text-white group-hover:text-sky-300 transition">
-                      {m.title}
+        <div className="glass-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-sky-400" />
+              Upcoming Matches
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setUpcomingFilter(cat)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border transition ${
+                  upcomingFilter === cat
+                    ? 'bg-sky-500 text-navy-950 border-sky-400 font-bold'
+                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          {(() => {
+            const items = (historyData?.upcoming || []).filter(
+              (m) => upcomingFilter === 'All' || (m.matchCategory || 'League') === upcomingFilter
+            );
+            if (items.length === 0) {
+              return (
+                <p className="text-sm text-slate-400 py-4 text-center">
+                  No upcoming fixtures in {upcomingFilter}.
+                </p>
+              );
+            }
+            return (
+              <div className="space-y-3">
+                {items.map((m) => (
+                  <Link
+                    key={m._id}
+                    to={`/matches/${m.matchId}`}
+                    className="rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-sky-500/40 p-3.5 flex items-center justify-between gap-3 transition group"
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-white group-hover:text-sky-300 transition">
+                        {m.title}
+                      </div>
+                      <div className="text-xs text-sky-400 mt-0.5">{m.resultText}</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {m.venue} • Tap for squad, staff & ground updates
+                      </div>
                     </div>
-                    <div className="text-xs text-sky-400 mt-0.5">{m.resultText}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">
-                      {m.venue} • Tap for squad, staff & ground updates
-                    </div>
-                  </div>
-                  <span className="rounded-md bg-sky-500/10 border border-sky-500/20 px-2 py-1 text-[10px] font-bold uppercase text-sky-400 shrink-0">
-                    Details →
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
+                    <span className="rounded-md bg-sky-500/10 border border-sky-500/20 px-2 py-1 text-[10px] font-bold uppercase text-sky-400 shrink-0">
+                      Details →
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            );
+          })()}
         </div>
 
-        <div className="glass-card rounded-2xl p-5">
-          <h2 className="text-base font-bold text-white flex items-center gap-2 mb-4">
-            <History className="h-4 w-4 text-electric-400" />
-            Recent Results & History
-          </h2>
-          {!historyData?.completed || historyData.completed.length === 0 ? (
-            <p className="text-sm text-slate-400 py-4 text-center">No completed matches yet.</p>
-          ) : (
-            <div className="space-y-3">
-              {historyData.completed.slice(0, 4).map((m) => (
-                <Link
-                  key={m._id}
-                  to={`/matches/${m.matchId}`}
-                  className="block rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-electric-500/40 p-3.5 space-y-1.5 transition group"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-200 group-hover:text-white transition">
-                      {m.title}
-                    </span>
-                    <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-electric-400">
-                      Scorecard →
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
-                    <span>
-                      {m.team1.shortName}: {m.team1.score || '—'}
-                    </span>
-                    <span className="text-slate-600">•</span>
-                    <span>
-                      {m.team2.shortName}: {m.team2.score || '—'}
-                    </span>
-                  </div>
-                  <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
-                </Link>
-              ))}
-            </div>
-          )}
+        <div className="glass-card rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <History className="h-4 w-4 text-electric-400" />
+              Recent Results & History
+            </h2>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCompletedFilter(cat)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold border transition ${
+                  completedFilter === cat
+                    ? 'bg-electric-500 text-navy-950 border-electric-400 font-bold'
+                    : 'bg-navy-900/70 text-slate-400 border-white/10 hover:text-white'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+          {(() => {
+            const items = (historyData?.completed || []).filter(
+              (m) => completedFilter === 'All' || (m.matchCategory || 'League') === completedFilter
+            );
+            if (items.length === 0) {
+              return (
+                <p className="text-sm text-slate-400 py-4 text-center">
+                  No completed matches in {completedFilter}.
+                </p>
+              );
+            }
+            return (
+              <div className="space-y-3">
+                {items.slice(0, 4).map((m) => (
+                  <Link
+                    key={m._id}
+                    to={`/matches/${m.matchId}`}
+                    className="block rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-electric-500/40 p-3.5 space-y-1.5 transition group"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-slate-200 group-hover:text-white transition">
+                        {m.title}
+                      </span>
+                      <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-electric-400">
+                        Scorecard →
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
+                      <span>
+                        {m.team1.shortName}: {m.team1.score || '—'}
+                      </span>
+                      <span className="text-slate-600">•</span>
+                      <span>
+                        {m.team2.shortName}: {m.team2.score || '—'}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
+                  </Link>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       </div>
 
