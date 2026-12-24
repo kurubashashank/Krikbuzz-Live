@@ -26,6 +26,10 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Test coverage
+# Test coverage & Playwright artifacts
 coverage/
 */coverage/
+test-results/
+*/test-results/
+playwright-report/
+*/playwright-report/
