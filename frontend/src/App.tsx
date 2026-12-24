@@ -73,7 +73,7 @@ const MatchStreamBootstrap: React.FC = () => {
     void bootstrap();
     const poll = window.setInterval(() => {
       void loadMatches();
-    }, 4000);
+    }, 12000);
 
     return () => {
       active = false;

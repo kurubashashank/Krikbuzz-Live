@@ -25,6 +25,7 @@ export function createApp(): express.Application {
         return callback(new Error('Not allowed by CORS'));
       },
       credentials: true,
+      maxAge: 86400,
     })
   );
 

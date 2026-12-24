@@ -372,7 +372,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     if (!m) {
       m = await Match.create(buildFreshMatchState(cfg.matchId, 0, 1, cfg));
       logger.info('Seeded live match', { matchId: cfg.matchId, format: cfg.format });
-    } else if (!m.matchCategory) {
+    } else if (m.matchCategory !== cfg.matchCategory) {
       m.matchCategory = cfg.matchCategory;
       await m.save();
     }
