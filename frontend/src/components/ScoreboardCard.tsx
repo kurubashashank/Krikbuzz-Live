@@ -1,5 +1,6 @@
 import React from 'react';
 import { MatchData } from '../types';
+import { getMatchTheme } from '../lib/themeUtils';
 
 export function formatOversDisplay(legalBalls: number): string {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
@@ -30,18 +31,34 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
 }) => {
   const batTeam = match.teams[match.battingTeamIndex];
   const bowlTeam = match.teams[match.bowlingTeamIndex];
+  const theme = getMatchTheme(match);
   const overs = formatOversDisplay(match.legalBalls);
   const crr = calcRunRateDisplay(match.currentScore, match.legalBalls);
   const rrr = calcReqRunRateDisplay(match.target, match.currentScore, match.legalBalls, match.totalOvers);
   const runsNeeded = match.target !== null ? Math.max(0, match.target - match.currentScore) : null;
 
   return (
-    <div className="glass-card rounded-2xl p-4 sm:p-6 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-electric-500/5 via-transparent to-sky-500/5 pointer-events-none" />
+    <div
+      className="glass-card rounded-2xl p-4 sm:p-6 relative overflow-hidden transition-colors duration-500"
+      style={{ borderColor: `${theme.primary}45` }}
+    >
+      <div
+        className="absolute inset-0 pointer-events-none transition-all duration-500"
+        style={{
+          background: `linear-gradient(135deg, ${theme.primary}18 0%, transparent 50%, ${theme.secondary}18 100%)`,
+        }}
+      />
       <div className="relative flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="rounded-md bg-electric-500/15 border border-electric-500/30 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-electric-400">
+            <span
+              className="rounded-md px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider border"
+              style={{
+                backgroundColor: `${theme.primary}20`,
+                borderColor: `${theme.primary}50`,
+                color: theme.primary,
+              }}
+            >
               {match.status === 'live'
                 ? `Innings ${match.innings} • Live`
                 : match.status === 'innings_break'
@@ -53,6 +70,18 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
               {match.format === 'TEST' && match.day ? ` • Day ${match.day}` : ''}
               {match.session ? ` • ${match.session}` : ''} • Cycle #{match.cycleNumber}
             </span>
+            {theme.isSameJersey && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border border-white/15 bg-navy-900/70 text-slate-200"
+                title="Teams share a similar jersey color — blended with match ball color"
+              >
+                <span
+                  className="h-2 w-2 rounded-full border border-white/30"
+                  style={{ backgroundColor: theme.ballColor }}
+                />
+                Jersey + Ball Blend
+              </span>
+            )}
           </div>
           {match.target !== null && (
             <div className="text-xs font-semibold text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2.5 py-1 rounded-lg">
@@ -64,10 +93,11 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-extrabold text-sm border border-white/15 shadow-inner"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-extrabold text-sm border shadow-inner transition-colors duration-500"
               style={{
-                backgroundColor: `${batTeam?.color || '#00E676'}20`,
-                color: batTeam?.color || '#00E676',
+                backgroundColor: `${theme.primary}22`,
+                borderColor: `${theme.primary}55`,
+                color: theme.primary,
               }}
             >
               {batTeam?.shortName || 'BAT'}

@@ -6,6 +6,7 @@ import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
 import { FilterDropdown } from '../components/FilterDropdown';
+import { getMatchTheme } from '../lib/themeUtils';
 import { LeaderboardEntry, MatchCategory, MatchFormat, MatchHistoryItem } from '../types';
 
 const CATEGORIES: Array<'All' | MatchCategory> = [
@@ -61,11 +62,23 @@ export const HomePage: React.FC = () => {
 
   const latestBalls = [...balls].slice(-5).reverse();
 
+  const activeTheme = getMatchTheme(match);
+
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <div className="glass-card rounded-2xl p-6 sm:p-8 relative overflow-hidden">
-        <div className="absolute -right-12 -top-12 h-48 w-48 rounded-full bg-electric-500/10 blur-3xl pointer-events-none" />
+      {/* Hero Banner (Dynamic Jersey + Ball Theme) */}
+      <div
+        className="glass-card rounded-2xl p-6 sm:p-8 relative overflow-hidden transition-colors duration-500"
+        style={{ borderColor: `${activeTheme.primary}38` }}
+      >
+        <div
+          className="absolute -right-12 -top-12 h-48 w-48 rounded-full blur-3xl pointer-events-none transition-colors duration-500"
+          style={{ backgroundColor: `${activeTheme.primary}22` }}
+        />
+        <div
+          className="absolute -left-12 -bottom-12 h-44 w-44 rounded-full blur-3xl pointer-events-none transition-colors duration-500"
+          style={{ backgroundColor: `${activeTheme.secondary}18` }}
+        />
         <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-electric-500/10 border border-electric-500/25 px-3 py-1 text-xs font-semibold text-electric-400 mb-3">
@@ -186,12 +199,7 @@ export const HomePage: React.FC = () => {
                       const fmt = m.format || 'T20';
                       const cat = m.matchCategory || 'League';
                       const isSelected = m.matchId === activeMatchId;
-                      const fmtColor =
-                        fmt === 'TEST'
-                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                          : fmt === 'ODI'
-                          ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                          : 'bg-electric-500/15 text-electric-400 border-electric-500/30';
+                      const cardTheme = getMatchTheme(m);
 
                       return (
                         <button
@@ -201,16 +209,25 @@ export const HomePage: React.FC = () => {
                             setActiveMatchId(m.matchId);
                             navigate('/live');
                           }}
-                          className={`text-left glass-card rounded-2xl p-4 border transition group ${
-                            isSelected
-                              ? 'border-electric-500/60 bg-navy-800/90'
-                              : 'border-white/10 hover:border-electric-500/40'
+                          className={`text-left glass-card rounded-2xl p-4 border transition relative overflow-hidden group ${
+                            isSelected ? 'bg-navy-800/95' : 'hover:bg-navy-800/80'
                           }`}
+                          style={{
+                            borderColor: isSelected
+                              ? cardTheme.primary
+                              : `${cardTheme.primary}35`,
+                            backgroundImage: `linear-gradient(135deg, ${cardTheme.primary}12 0%, transparent 55%, ${cardTheme.secondary}12 100%)`,
+                          }}
                         >
                           <div className="flex items-center justify-between gap-2 mb-2">
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`rounded px-2 py-0.5 text-[10px] font-extrabold border ${fmtColor}`}
+                                className="rounded px-2 py-0.5 text-[10px] font-extrabold border"
+                                style={{
+                                  backgroundColor: `${cardTheme.primary}20`,
+                                  borderColor: `${cardTheme.primary}50`,
+                                  color: cardTheme.primary,
+                                }}
                               >
                                 {fmt}
                               </span>
@@ -218,7 +235,10 @@ export const HomePage: React.FC = () => {
                                 {cat}
                               </span>
                             </div>
-                            <span className="text-[10px] font-semibold text-electric-400 uppercase">
+                            <span
+                              className="text-[10px] font-semibold uppercase"
+                              style={{ color: cardTheme.primary }}
+                            >
                               {m.status === 'live'
                                 ? `Inn ${m.innings} • Live`
                                 : m.status.replace('_', ' ')}

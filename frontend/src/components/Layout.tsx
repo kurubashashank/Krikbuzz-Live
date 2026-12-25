@@ -12,6 +12,7 @@ import {
 import { Logo } from './Logo';
 import { ConnectionBadge } from './ConnectionBadge';
 import { Avatar } from './Avatar';
+import { getMatchTheme } from '../lib/themeUtils';
 import { useAppStore } from '../store/useAppStore';
 import { formatOversDisplay } from './ScoreboardCard';
 
@@ -29,6 +30,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const location = useLocation();
 
   const batTeam = match?.teams[match.battingTeamIndex];
+  const theme = getMatchTheme(match);
   const isAskActive = location.pathname === '/ask';
   const isProfileActive = location.pathname === '/profile';
 
@@ -88,9 +90,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {match && (
               <Link
                 to="/live"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-navy-800 border border-white/10 px-2.5 py-1 text-xs font-mono font-bold text-white hover:border-electric-500/40 transition"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg bg-navy-800 border px-2.5 py-1 text-xs font-mono font-bold text-white transition"
+                style={{ borderColor: `${theme.primary}55` }}
               >
-                <span className="text-electric-400">{batTeam?.shortName}</span>
+                <span style={{ color: theme.primary }}>{batTeam?.shortName}</span>
                 {match.currentScore}/{match.currentWickets} ({formatOversDisplay(match.legalBalls)})
               </Link>
             )}

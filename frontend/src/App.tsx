@@ -5,6 +5,7 @@ import { Layout } from './components/Layout';
 import { ToastContainer } from './components/ToastContainer';
 import { apiRequest } from './lib/api';
 import { matchWsClient } from './lib/wsClient';
+import { getMatchTheme } from './lib/themeUtils';
 import { useAppStore } from './store/useAppStore';
 import { BallData, MatchData } from './types';
 import { HomePage } from './pages/HomePage';
@@ -28,9 +29,17 @@ const queryClient = new QueryClient({
 
 const MatchStreamBootstrap: React.FC = () => {
   const activeMatchId = useAppStore((s) => s.activeMatchId);
+  const match = useAppStore((s) => s.match);
   const setAllMatches = useAppStore((s) => s.setAllMatches);
   const setMatch = useAppStore((s) => s.setMatch);
   const setBallsInitial = useAppStore((s) => s.setBallsInitial);
+
+  useEffect(() => {
+    const theme = getMatchTheme(match);
+    document.documentElement.style.setProperty('--accent-primary', theme.primary);
+    document.documentElement.style.setProperty('--accent-secondary', theme.secondary);
+    document.documentElement.style.setProperty('--ball-color', theme.ballColor);
+  }, [match]);
 
   useEffect(() => {
     let active = true;
