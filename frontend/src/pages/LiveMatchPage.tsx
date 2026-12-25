@@ -1,19 +1,33 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Play, Pause, RotateCcw, Zap } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
 import { MatchSwitcher } from '../components/MatchSwitcher';
+import { TeamTifoBanner } from '../components/TeamTifoBanner';
+import { getMatchTheme } from '../lib/themeUtils';
 
 export const LiveMatchPage: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
   const activeMatchId = useAppStore((s) => s.activeMatchId);
   const match = useAppStore((s) => s.match);
   const balls = useAppStore((s) => s.balls);
   const user = useAppStore((s) => s.user);
   const addToast = useAppStore((s) => s.addToast);
   const [adminBusy, setAdminBusy] = useState(false);
-  const [scorecardTab, setScorecardTab] = useState<0 | 1>(0);
+  const teamParam = searchParams.get('team');
+  const [scorecardTab, setScorecardTab] = useState<0 | 1>(teamParam === '1' ? 1 : 0);
+
+  useEffect(() => {
+    if (teamParam === '0' || teamParam === '1') {
+      setScorecardTab(teamParam === '1' ? 1 : 0);
+      setTimeout(() => {
+        document.getElementById('full-scorecard')?.scrollIntoView({ behavior: 'smooth' });
+      }, 120);
+    }
+  }, [teamParam]);
 
   const overChartData = useMemo(() => {
     const map = new Map<number, number>();
@@ -53,6 +67,7 @@ export const LiveMatchPage: React.FC = () => {
   const strikerStat = match.batsmanStats.find((b) => b.name === match.striker);
   const nonStrikerStat = match.batsmanStats.find((b) => b.name === match.nonStriker);
   const currentBowlerStat = match.bowlerStats.find((b) => b.name === match.bowler);
+  const theme = getMatchTheme(match);
 
   const timelineBalls = [...balls].reverse();
 
@@ -99,6 +114,41 @@ export const LiveMatchPage: React.FC = () => {
       </div>
 
       <ScoreboardCard match={match} />
+
+      {/* Team Stand Cloth Tifo Banners inside the Live Match view (Click -> jump to team scorecard) */}
+      <div className="flex items-center justify-between gap-4 px-2 py-1">
+        <TeamTifoBanner
+          compact
+          side="left"
+          shortName={match.teams[match.battingTeamIndex]?.shortName || 'BAT'}
+          teamName={match.teams[match.battingTeamIndex]?.name || 'Batting'}
+          primaryColor={theme.primary}
+          onClick={() => {
+            setScorecardTab(match.battingTeamIndex);
+            setSearchParams({ team: String(match.battingTeamIndex) });
+          }}
+        />
+        <div className="text-center space-y-1">
+          <div className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
+            Click a Team Cloth to Open Scorecard
+          </div>
+          <div className="text-xs font-mono text-slate-300">
+            {match.teams[0]?.shortName} vs {match.teams[1]?.shortName}
+          </div>
+        </div>
+        <TeamTifoBanner
+          compact
+          side="right"
+          shortName={match.teams[match.bowlingTeamIndex]?.shortName || 'BOWL'}
+          teamName={match.teams[match.bowlingTeamIndex]?.name || 'Bowling'}
+          primaryColor={theme.secondary}
+          delayMs={900}
+          onClick={() => {
+            setScorecardTab(match.bowlingTeamIndex);
+            setSearchParams({ team: String(match.bowlingTeamIndex) });
+          }}
+        />
+      </div>
 
       {/* Active Batters & Bowler */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -209,7 +259,7 @@ export const LiveMatchPage: React.FC = () => {
                       fontSize: '12px',
                     }}
                   />
-                  <Bar dataKey="runs" fill="#00E676" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="runs" fill={theme.primary} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -244,7 +294,7 @@ export const LiveMatchPage: React.FC = () => {
       </div>
 
       {/* Full Team Scorecards (Both Teams) */}
-      <div className="glass-card rounded-2xl p-5 space-y-4">
+      <div id="full-scorecard" className="glass-card rounded-2xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-white">Full Match Scorecard</h2>
           <div className="inline-flex rounded-xl bg-navy-900 p-1 border border-white/10">

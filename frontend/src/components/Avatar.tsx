@@ -32,13 +32,13 @@ export const Avatar: React.FC<AvatarProps> = ({ name = 'Fan', size = 'sm' }) => 
           {/* Cricket Cap / Helmet */}
           <path
             d="M13 14.5C13 10.5 16.2 8 20 8C23.8 8 27 10.5 27 14.5H13Z"
-            fill="#00E676"
+            fill="var(--accent-primary, #EF4444)"
           />
-          <path d="M12 14.5H28.5" stroke="#34F596" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M12 14.5H28.5" stroke="var(--accent-secondary, #3B82F6)" strokeWidth="1.6" strokeLinecap="round" />
           {/* Shoulders / Jersey */}
           <path
             d="M8 37C8 29.8 13.4 25 20 25C26.6 25 32 29.8 32 37"
-            fill="#00C853"
+            fill="var(--accent-secondary, #3B82F6)"
           />
           <path
             d="M16 25.5L20 30L24 25.5"

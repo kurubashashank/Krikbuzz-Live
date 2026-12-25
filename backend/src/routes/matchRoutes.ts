@@ -2,9 +2,12 @@ import { Router } from 'express';
 import { askMatch, askSchema } from '../controllers/askController';
 import { chatSchema, getChatHistory, postChatMessage } from '../controllers/chatController';
 import {
+  getFormatStandings,
   getMatchBalls,
   getMatchHistory,
   getMatchHistoryDetail,
+  getSeriesDetail,
+  getSeriesList,
   listMatches,
   simulateMatch,
   simulateSchema,
@@ -21,6 +24,9 @@ import { validateBody } from '../middleware/validate';
 const router = Router();
 
 router.get('/', listMatches);
+router.get('/standings', getFormatStandings);
+router.get('/series', getSeriesList);
+router.get('/series/:seriesId', getSeriesDetail);
 router.get('/history', getMatchHistory);
 router.get('/history/:matchId', getMatchHistoryDetail);
 router.get('/:id/balls', getMatchBalls);

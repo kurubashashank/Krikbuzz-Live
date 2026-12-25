@@ -110,7 +110,7 @@ export const PredictionsPage: React.FC = () => {
               </h2>
             </div>
             {isOverAvailable && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 border border-white/10 px-3 py-1.5 text-xs font-mono text-amber-400">
+              <div className="inline-flex items-center gap-1.5 rounded-xl bg-navy-900 border border-white/10 px-3 py-1.5 text-xs font-mono text-electric-400">
                 <Clock className="h-3.5 w-3.5" />
                 Locks in {ballsRemainingInCurrentOver} ball(s)
               </div>
@@ -119,7 +119,7 @@ export const PredictionsPage: React.FC = () => {
 
           {!isOverAvailable ? (
             <div className="rounded-xl bg-navy-900/70 border border-white/10 p-4 flex items-center gap-3 text-sm text-slate-300">
-              <Lock className="h-4 w-4 text-amber-400 shrink-0" />
+              <Lock className="h-4 w-4 text-electric-400 shrink-0" />
               {isFinalOver && match?.status === 'live'
                 ? match.innings === 1
                   ? 'Predictions for Innings 2 Over 1 will open as soon as the 2nd innings begins.'
@@ -225,7 +225,7 @@ export const PredictionsPage: React.FC = () => {
                             +{p.points}
                           </span>
                         ) : (
-                          <span className="text-amber-400">—</span>
+                          <span className="text-electric-400">—</span>
                         )}
                       </td>
                     </tr>

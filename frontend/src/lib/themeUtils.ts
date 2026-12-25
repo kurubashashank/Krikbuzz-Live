@@ -66,15 +66,15 @@ export interface MatchTheme {
 export function getMatchTheme(match: MatchData | null): MatchTheme {
   if (!match || !match.teams || match.teams.length < 2) {
     return {
-      primary: '#00E676',
-      secondary: '#38BDF8',
+      primary: '#EF4444',
+      secondary: '#3B82F6',
       ballColor: '#F8FAFC',
       isSameJersey: false,
     };
   }
 
-  const batColor = match.teams[match.battingTeamIndex]?.color || '#00E676';
-  const bowlColor = match.teams[match.bowlingTeamIndex]?.color || '#38BDF8';
+  const batColor = match.teams[match.battingTeamIndex]?.color || '#EF4444';
+  const bowlColor = match.teams[match.bowlingTeamIndex]?.color || '#3B82F6';
   const ballColor = getBallColorForFormat(match.format);
 
   // If both teams have the same or visually very close jersey colors, mix with the match ball color

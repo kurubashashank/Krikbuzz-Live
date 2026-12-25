@@ -1,11 +1,13 @@
 import React, { useEffect } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Lenis from 'lenis';
 import { Layout } from './components/Layout';
 import { ToastContainer } from './components/ToastContainer';
+import { StadiumShaderCanvas } from './components/StadiumShaderCanvas';
 import { apiRequest } from './lib/api';
 import { matchWsClient } from './lib/wsClient';
-import { getMatchTheme } from './lib/themeUtils';
+import { getMatchTheme, hexToRgb } from './lib/themeUtils';
 import { useAppStore } from './store/useAppStore';
 import { BallData, MatchData } from './types';
 import { HomePage } from './pages/HomePage';
@@ -17,6 +19,8 @@ import { AskMatchPage } from './pages/AskMatchPage';
 import { AuthPage } from './pages/AuthPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { MatchDetailPage } from './pages/MatchDetailPage';
+import { SeriesPage } from './pages/SeriesPage';
+import { SeriesDetailPage } from './pages/SeriesDetailPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,9 +39,31 @@ const MatchStreamBootstrap: React.FC = () => {
   const setBallsInitial = useAppStore((s) => s.setBallsInitial);
 
   useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const lenis = new Lenis({
+      lerp: 0.1,
+      smoothWheel: true,
+    });
+    let rafId = 0;
+    function raf(time: number) {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    }
+    rafId = requestAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+    };
+  }, []);
+
+  useEffect(() => {
     const theme = getMatchTheme(match);
+    const pRgb = hexToRgb(theme.primary);
+    const sRgb = hexToRgb(theme.secondary);
     document.documentElement.style.setProperty('--accent-primary', theme.primary);
     document.documentElement.style.setProperty('--accent-secondary', theme.secondary);
+    document.documentElement.style.setProperty('--accent-primary-rgb', `${pRgb.r} ${pRgb.g} ${pRgb.b}`);
+    document.documentElement.style.setProperty('--accent-secondary-rgb', `${sRgb.r} ${sRgb.g} ${sRgb.b}`);
     document.documentElement.style.setProperty('--ball-color', theme.ballColor);
   }, [match]);
 
@@ -98,6 +124,7 @@ export const App: React.FC = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        <StadiumShaderCanvas />
         <MatchStreamBootstrap />
         <ToastContainer />
         <Layout>
@@ -106,6 +133,8 @@ export const App: React.FC = () => {
             <Route path="/live" element={<LiveMatchPage />} />
             <Route path="/predictions" element={<PredictionsPage />} />
             <Route path="/leaderboard" element={<LeaderboardPage />} />
+            <Route path="/series" element={<SeriesPage />} />
+            <Route path="/series/:seriesId" element={<SeriesDetailPage />} />
             <Route path="/chat" element={<FanChatPage />} />
             <Route path="/ask" element={<AskMatchPage />} />
             <Route path="/auth" element={<AuthPage />} />

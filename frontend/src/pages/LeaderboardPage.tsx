@@ -1,14 +1,47 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Trophy, Medal } from 'lucide-react';
+import { Trophy, Medal, Table2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { MatchSwitcher } from '../components/MatchSwitcher';
-import { LeaderboardEntry } from '../types';
+import { FilterDropdown } from '../components/FilterDropdown';
+import { LeaderboardEntry, MatchCategory, MatchFormat } from '../types';
+
+interface TeamStanding {
+  team: string;
+  shortName: string;
+  color: string;
+  matchCategory: MatchCategory;
+  played: number;
+  won: number;
+  lost: number;
+  drawn: number;
+  points: number;
+  nrr: string;
+  form: string[];
+}
+
+const CATEGORIES: Array<'All' | MatchCategory> = [
+  'All',
+  'International',
+  'League',
+  'Domestic',
+  'Women',
+];
+const FORMATS: MatchFormat[] = ['T20', 'ODI', 'TEST'];
 
 export const LeaderboardPage: React.FC = () => {
   const activeMatchId = useAppStore((s) => s.activeMatchId);
   const user = useAppStore((s) => s.user);
+  const [typeFilter, setTypeFilter] = useState<'All' | MatchCategory>('All');
+  const [formatTab, setFormatTab] = useState<MatchFormat>('T20');
+
+  const { data: standingsData, isLoading: standingsLoading } = useQuery({
+    queryKey: ['standings'],
+    queryFn: () =>
+      apiRequest<{ standings: Record<MatchFormat, TeamStanding[]> }>('/api/matches/standings'),
+    refetchInterval: 15000,
+  });
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['leaderboard', activeMatchId],
@@ -17,22 +50,155 @@ export const LeaderboardPage: React.FC = () => {
     refetchInterval: 5000,
   });
 
+  const activeTable = (standingsData?.standings?.[formatTab] || []).filter(
+    (row) => typeFilter === 'All' || row.matchCategory === typeFilter
+  );
+
   return (
     <div className="space-y-6">
       <MatchSwitcher />
-      <div className="flex items-center justify-between">
+
+      {/* Format-wise Cricket Points Tables (T20 / ODI / TEST) */}
+      <div className="glass-card rounded-2xl p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5">
+              <Table2 className="h-6 w-6 text-electric-400" />
+              Points Table & Standings
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400">
+              Official team standings across T20, ODI, and Test formats
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <FilterDropdown
+              label="Type"
+              value={typeFilter}
+              onChange={setTypeFilter}
+              accent="green"
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: c === 'All' ? 'All Types' : c,
+              }))}
+            />
+            <FilterDropdown
+              label="Format"
+              value={formatTab}
+              onChange={setFormatTab}
+              accent="sky"
+              options={FORMATS.map((f) => ({
+                value: f,
+                label: f,
+              }))}
+            />
+          </div>
+        </div>
+
+        {standingsLoading ? (
+          <div className="space-y-2 animate-pulse">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-10 bg-navy-900 rounded-xl" />
+            ))}
+          </div>
+        ) : activeTable.length === 0 ? (
+          <div className="py-8 text-center space-y-2">
+            <p className="text-sm text-slate-400">
+              No {formatTab} standings available for {typeFilter}.
+            </p>
+            <button
+              type="button"
+              onClick={() => setTypeFilter('All')}
+              className="text-xs font-bold text-electric-400 hover:underline"
+            >
+              Show All Types
+            </button>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-slate-400">
+                  <th className="pb-3 font-medium">Pos</th>
+                  <th className="pb-3 font-medium">Team</th>
+                  <th className="pb-3 font-medium text-right">M</th>
+                  <th className="pb-3 font-medium text-right">W</th>
+                  <th className="pb-3 font-medium text-right">L</th>
+                  {formatTab === 'TEST' && <th className="pb-3 font-medium text-right">D</th>}
+                  <th className="pb-3 font-medium text-right">
+                    {formatTab === 'TEST' ? 'PCT' : 'NRR'}
+                  </th>
+                  <th className="pb-3 font-medium text-right">Pts</th>
+                  <th className="pb-3 font-medium text-right hidden sm:table-cell">Form</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {activeTable.map((row, idx) => (
+                  <tr key={row.shortName} className="text-slate-200 hover:bg-white/[0.02]">
+                    <td className="py-3 font-mono font-bold text-slate-400 w-10">{idx + 1}</td>
+                    <td className="py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="inline-flex h-6 w-10 items-center justify-center rounded-md text-[10px] font-extrabold border"
+                          style={{
+                            backgroundColor: `${row.color}20`,
+                            borderColor: `${row.color}55`,
+                            color: row.color,
+                          }}
+                        >
+                          {row.shortName}
+                        </span>
+                        <span className="font-semibold text-white">{row.team}</span>
+                      </div>
+                    </td>
+                    <td className="py-3 text-right font-mono">{row.played}</td>
+                    <td className="py-3 text-right font-mono text-white font-semibold">{row.won}</td>
+                    <td className="py-3 text-right font-mono text-slate-400">{row.lost}</td>
+                    {formatTab === 'TEST' && (
+                      <td className="py-3 text-right font-mono text-slate-400">{row.drawn}</td>
+                    )}
+                    <td className="py-3 text-right font-mono text-slate-300">{row.nrr}</td>
+                    <td className="py-3 text-right font-mono font-extrabold text-electric-400">
+                      {row.points}
+                    </td>
+                    <td className="py-3 text-right hidden sm:table-cell">
+                      <div className="inline-flex items-center gap-1">
+                        {row.form.map((f, i) => (
+                          <span
+                            key={i}
+                            className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold ${
+                              f === 'W'
+                                ? 'bg-electric-500/20 text-electric-400'
+                                : f === 'L'
+                                ? 'bg-rose-500/20 text-rose-400'
+                                : 'bg-white/10 text-slate-300'
+                            }`}
+                          >
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Fan Prediction Leaderboard */}
+      <div className="glass-card rounded-2xl p-5 space-y-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-white flex items-center gap-2.5">
-            <Trophy className="h-6 w-6 text-amber-400" />
-            Live Leaderboard
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-electric-400" />
+            Fan Prediction Leaderboard
+          </h2>
+          <p className="text-xs text-slate-400">
             Rankings update automatically as overs complete
           </p>
         </div>
-      </div>
 
-      <div className="glass-card rounded-2xl p-5">
         {isLoading ? (
           <div className="space-y-3 animate-pulse">
             {[1, 2, 3, 4].map((i) => (
@@ -72,7 +238,7 @@ export const LeaderboardPage: React.FC = () => {
                           : 'text-slate-200 hover:bg-white/[0.02]'
                       }
                     >
-                      <td className="py-3 font-mono font-bold text-amber-400">#{row.rank}</td>
+                      <td className="py-3 font-mono font-bold text-electric-400">#{row.rank}</td>
                       <td className="py-3">
                         {row.name}
                         {isMe && (

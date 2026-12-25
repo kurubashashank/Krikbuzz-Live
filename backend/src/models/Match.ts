@@ -52,6 +52,8 @@ export interface IMatch extends Document {
   title: string;
   format: MatchFormat;
   matchCategory: MatchCategory;
+  seriesName?: string;
+  seriesMatchLabel?: string;
   totalOvers: number;
   maxInnings: number;
   venue: string;
@@ -124,6 +126,8 @@ const MatchSchema = new Schema<IMatch>(
       enum: ['International', 'League', 'Domestic', 'Women'],
       default: 'League',
     },
+    seriesName: { type: String },
+    seriesMatchLabel: { type: String },
     totalOvers: { type: Number, default: 20 },
     maxInnings: { type: Number, default: 2 },
     venue: { type: String, default: 'M. Chinnaswamy Stadium, Bengaluru' },

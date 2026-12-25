@@ -80,10 +80,10 @@ export const ProfilePage: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-card rounded-2xl p-5">
+      <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+        <div className="sm:col-span-6 glass-card rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
-            <Trophy className="h-4 w-4 text-amber-400" />
+            <Trophy className="h-4 w-4 text-electric-400" />
             Total Points
           </div>
           <div className="mt-2 text-3xl font-extrabold font-mono text-electric-400">
@@ -91,7 +91,7 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5">
+        <div className="sm:col-span-3 glass-card rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
             <Target className="h-4 w-4 text-sky-400" />
             Predictions
@@ -101,7 +101,7 @@ export const ProfilePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="glass-card rounded-2xl p-5">
+        <div className="sm:col-span-3 glass-card rounded-2xl p-5">
           <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
             <Target className="h-4 w-4 text-electric-400" />
             Exact Hits

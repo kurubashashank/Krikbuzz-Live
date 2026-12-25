@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Radio, Target, Trophy, Sparkles, MessageSquare, Calendar, History } from 'lucide-react';
+import {
+  ArrowRight,
+  Radio,
+  Target,
+  Trophy,
+  MessageSquare,
+  Calendar,
+  History,
+  Layers,
+} from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
-import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
+import { formatOversDisplay } from '../components/ScoreboardCard';
+import { StadiumScene } from '../components/StadiumScene';
 import { FilterDropdown } from '../components/FilterDropdown';
 import { getMatchTheme } from '../lib/themeUtils';
 import { LeaderboardEntry, MatchCategory, MatchFormat, MatchHistoryItem } from '../types';
@@ -30,6 +40,8 @@ export const HomePage: React.FC = () => {
   const [formatFilter, setFormatFilter] = useState<'All' | MatchFormat>('All');
   const [upcomingFilter, setUpcomingFilter] = useState<'All' | MatchCategory>('All');
   const [completedFilter, setCompletedFilter] = useState<'All' | MatchCategory>('All');
+  const [seriesTypeFilter, setSeriesTypeFilter] = useState<'All' | MatchCategory>('All');
+  const [seriesFormatFilter, setSeriesFormatFilter] = useState<'All' | MatchFormat>('All');
 
   const filteredMatches = allMatches.filter((m) => {
     const catOk = categoryFilter === 'All' || (m.matchCategory || 'League') === categoryFilter;
@@ -60,69 +72,44 @@ export const HomePage: React.FC = () => {
     refetchInterval: 15000,
   });
 
-  const latestBalls = [...balls].slice(-5).reverse();
+  const { data: seriesData } = useQuery({
+    queryKey: ['series'],
+    queryFn: () =>
+      apiRequest<{
+        series: Array<{
+          seriesId: string;
+          name: string;
+          matchCategory: MatchCategory;
+          format: MatchFormat;
+          status: string;
+          seriesScore: string;
+          totalMatches: number;
+          fixtures: Array<{
+            label: string;
+            matchId: string;
+            title: string;
+            status: 'Live' | 'Upcoming' | 'Completed';
+            note: string;
+          }>;
+        }>;
+      }>('/api/matches/series'),
+    refetchInterval: 10000,
+  });
 
-  const activeTheme = getMatchTheme(match);
+  const latestBalls = [...balls].slice(-5).reverse();
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner (Dynamic Jersey + Ball Theme) */}
-      <div
-        className="glass-card rounded-2xl p-6 sm:p-8 relative overflow-hidden transition-colors duration-500"
-        style={{ borderColor: `${activeTheme.primary}38` }}
-      >
-        <div
-          className="absolute -right-12 -top-12 h-48 w-48 rounded-full blur-3xl pointer-events-none transition-colors duration-500"
-          style={{ backgroundColor: `${activeTheme.primary}22` }}
-        />
-        <div
-          className="absolute -left-12 -bottom-12 h-44 w-44 rounded-full blur-3xl pointer-events-none transition-colors duration-500"
-          style={{ backgroundColor: `${activeTheme.secondary}18` }}
-        />
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-electric-500/10 border border-electric-500/25 px-3 py-1 text-xs font-semibold text-electric-400 mb-3">
-              <Radio className="h-3.5 w-3.5 animate-pulse" />
-              Real-Time AI Match Centre
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-              Every Ball. Every Moment. Every Fan.
-            </h1>
-            <p className="mt-1.5 text-sm text-slate-400 max-w-xl">
-              Follow live ball-by-ball action, predict upcoming overs, chat with fans, and ask AI
-              grounded match questions in real time.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Link
-              to="/live"
-              className="inline-flex items-center gap-2 rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm px-4 py-2.5 transition"
-            >
-              Watch Live
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/ask"
-              className="inline-flex items-center gap-2 rounded-xl bg-navy-700/80 hover:bg-navy-700 border border-white/10 text-white font-semibold text-sm px-4 py-2.5 transition"
-            >
-              <Sparkles className="h-4 w-4 text-electric-400" />
-              Ask the Match
-            </Link>
-          </div>
-        </div>
-      </div>
+      {/* Immersive Live Stadium Broadcast Stage */}
+      <StadiumScene
+        match={match}
+        allMatches={allMatches}
+        activeMatchId={activeMatchId}
+        onSelectMatch={setActiveMatchId}
+      />
 
-      {/* Live Scoreboard */}
-      {match ? (
-        <ScoreboardCard match={match} />
-      ) : (
-        <div className="glass-card rounded-2xl p-6 animate-pulse space-y-4">
-          <div className="h-5 w-40 bg-navy-700 rounded" />
-          <div className="h-10 w-56 bg-navy-700 rounded" />
-          <div className="h-4 w-full bg-navy-700 rounded" />
-        </div>
-      )}
-
+      {/* Live Matches Section emerging smoothly below the stadium */}
+      <div className="relative z-10 -mt-2 space-y-6">
       {/* All Live Matches Across Categories & Formats */}
       {allMatches.length > 0 && (
         <div className="space-y-4">
@@ -192,14 +179,15 @@ export const HomePage: React.FC = () => {
                       ({group.items.length})
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                    {group.items.map((m) => {
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {group.items.map((m, idx) => {
                       const bat = m.teams[m.battingTeamIndex];
                       const bowl = m.teams[m.bowlingTeamIndex];
                       const fmt = m.format || 'T20';
                       const cat = m.matchCategory || 'League';
                       const isSelected = m.matchId === activeMatchId;
                       const cardTheme = getMatchTheme(m);
+                      const spanFull = group.items.length % 2 === 1 && idx === 0;
 
                       return (
                         <button
@@ -210,8 +198,10 @@ export const HomePage: React.FC = () => {
                             navigate('/live');
                           }}
                           className={`text-left glass-card rounded-2xl p-4 border transition relative overflow-hidden group ${
-                            isSelected ? 'bg-navy-800/95' : 'hover:bg-navy-800/80'
-                          }`}
+                            spanFull
+                              ? 'md:col-span-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3'
+                              : ''
+                          } ${isSelected ? 'bg-navy-800/95' : 'hover:bg-navy-800/80'}`}
                           style={{
                             borderColor: isSelected
                               ? cardTheme.primary
@@ -219,44 +209,66 @@ export const HomePage: React.FC = () => {
                             backgroundImage: `linear-gradient(135deg, ${cardTheme.primary}12 0%, transparent 55%, ${cardTheme.secondary}12 100%)`,
                           }}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div className="flex items-center gap-1.5">
+                          <div className={spanFull ? 'space-y-1.5 min-w-0' : ''}>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className="rounded px-2 py-0.5 text-[10px] font-extrabold border"
+                                  style={{
+                                    backgroundColor: `${cardTheme.primary}20`,
+                                    borderColor: `${cardTheme.primary}50`,
+                                    color: cardTheme.primary,
+                                  }}
+                                >
+                                  {fmt}
+                                </span>
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                  {cat}
+                                </span>
+                              </div>
+                              {!spanFull && (
+                                <span
+                                  className="text-[10px] font-semibold uppercase"
+                                  style={{ color: cardTheme.primary }}
+                                >
+                                  {m.status === 'live'
+                                    ? `Inn ${m.innings} • Live`
+                                    : m.status.replace('_', ' ')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs sm:text-sm font-bold text-slate-200 truncate">
+                              {bat?.name} vs {bowl?.name}
+                            </div>
+                            <div className="mt-1 text-[11px] text-slate-400 truncate group-hover:text-electric-400 transition">
+                              {m.venue || m.title} →
+                            </div>
+                          </div>
+                          <div
+                            className={
+                              spanFull
+                                ? 'flex sm:flex-col items-baseline sm:items-end justify-between gap-1 shrink-0'
+                                : 'mt-1.5 flex items-baseline gap-2'
+                            }
+                          >
+                            {spanFull && (
                               <span
-                                className="rounded px-2 py-0.5 text-[10px] font-extrabold border"
-                                style={{
-                                  backgroundColor: `${cardTheme.primary}20`,
-                                  borderColor: `${cardTheme.primary}50`,
-                                  color: cardTheme.primary,
-                                }}
+                                className="text-[10px] font-semibold uppercase"
+                                style={{ color: cardTheme.primary }}
                               >
-                                {fmt}
+                                {m.status === 'live'
+                                  ? `Inn ${m.innings} • Live`
+                                  : m.status.replace('_', ' ')}
                               </span>
-                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                                {cat}
+                            )}
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-xl sm:text-2xl font-extrabold font-mono text-white">
+                                {m.currentScore}/{m.currentWickets}
+                              </span>
+                              <span className="text-xs font-mono text-slate-400">
+                                ({formatOversDisplay(m.legalBalls)} ov)
                               </span>
                             </div>
-                            <span
-                              className="text-[10px] font-semibold uppercase"
-                              style={{ color: cardTheme.primary }}
-                            >
-                              {m.status === 'live'
-                                ? `Inn ${m.innings} • Live`
-                                : m.status.replace('_', ' ')}
-                            </span>
-                          </div>
-                          <div className="text-xs font-bold text-slate-200 truncate">
-                            {bat?.name} vs {bowl?.name}
-                          </div>
-                          <div className="mt-1.5 flex items-baseline gap-2">
-                            <span className="text-xl font-extrabold font-mono text-white">
-                              {m.currentScore}/{m.currentWickets}
-                            </span>
-                            <span className="text-xs font-mono text-slate-400">
-                              ({formatOversDisplay(m.legalBalls)} ov)
-                            </span>
-                          </div>
-                          <div className="mt-2 text-[11px] text-slate-400 truncate group-hover:text-electric-400 transition">
-                            {m.venue || m.title} →
                           </div>
                         </button>
                       );
@@ -268,6 +280,141 @@ export const HomePage: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Cricket Series & Tours (Inside Home with own Type & Format Dropdowns) */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Layers className="h-4 w-4 text-electric-400" />
+            Cricket Series & Tours
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterDropdown
+              label="Type"
+              value={seriesTypeFilter}
+              onChange={setSeriesTypeFilter}
+              accent="green"
+              options={CATEGORIES.map((c) => ({
+                value: c,
+                label: c === 'All' ? 'All Types' : c,
+              }))}
+            />
+            <FilterDropdown
+              label="Format"
+              value={seriesFormatFilter}
+              onChange={setSeriesFormatFilter}
+              accent="sky"
+              options={FORMATS.map((f) => ({
+                value: f,
+                label: f === 'All' ? 'All Formats' : f,
+              }))}
+            />
+          </div>
+        </div>
+
+        {(() => {
+          const filteredSeries = (seriesData?.series || []).filter((s) => {
+            const catOk = seriesTypeFilter === 'All' || s.matchCategory === seriesTypeFilter;
+            const fmtOk = seriesFormatFilter === 'All' || s.format === seriesFormatFilter;
+            return catOk && fmtOk;
+          });
+
+          if (filteredSeries.length === 0) {
+            return (
+              <div className="glass-card rounded-2xl p-6 text-center space-y-2">
+                <p className="text-sm text-slate-400">
+                  No {seriesFormatFilter !== 'All' ? seriesFormatFilter : ''} series found in{' '}
+                  {seriesTypeFilter}.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSeriesTypeFilter('All');
+                    setSeriesFormatFilter('All');
+                  }}
+                  className="text-xs font-bold text-electric-400 hover:underline"
+                >
+                  Reset Series Filters
+                </button>
+              </div>
+            );
+          }
+
+          return (
+            <div className="space-y-4">
+              {filteredSeries.map((s) => (
+                <div key={s.seriesId} className="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded px-2 py-0.5 text-[10px] font-extrabold font-mono bg-electric-500/15 text-electric-400 border border-electric-500/30">
+                          {s.format}
+                        </span>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          {s.matchCategory} • {s.totalMatches} Matches
+                        </span>
+                      </div>
+                      <Link
+                        to={`/series/${s.seriesId}`}
+                        className="text-sm sm:text-base font-extrabold text-white hover:text-electric-400 transition inline-flex items-center gap-1.5"
+                      >
+                        {s.name}
+                        <ArrowRight className="h-3.5 w-3.5 text-electric-400" />
+                      </Link>
+                    </div>
+                    <Link
+                      to={`/series/${s.seriesId}`}
+                      className="rounded-xl bg-navy-900/80 hover:bg-navy-900 border border-white/10 hover:border-electric-500/40 px-3 py-1 text-xs font-semibold text-sky-400 transition"
+                    >
+                      {s.seriesScore} • Standings →
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {s.fixtures.map((fix, idx) => (
+                      <button
+                        key={`${s.seriesId}-${fix.label}`}
+                        type="button"
+                        onClick={() => {
+                          if (fix.status === 'Live') {
+                            setActiveMatchId(fix.matchId);
+                            navigate('/live');
+                          } else {
+                            navigate(`/matches/${fix.matchId}`);
+                          }
+                        }}
+                        className={`text-left rounded-xl bg-navy-900/75 hover:bg-navy-900 border border-white/10 hover:border-electric-500/40 p-3 transition group flex flex-col justify-between gap-1.5 ${
+                          s.fixtures.length % 2 === 1 && idx === 0 ? 'md:col-span-2' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
+                              fix.status === 'Live'
+                                ? 'text-electric-400'
+                                : fix.status === 'Upcoming'
+                                ? 'text-sky-400'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {fix.status === 'Live' && <Radio className="h-3 w-3 animate-pulse" />}
+                            {fix.label}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-electric-400 transition" />
+                        </div>
+                        <div className="text-xs font-bold text-white truncate">{fix.title}</div>
+                        <div className="text-[11px] font-mono text-slate-300 truncate">
+                          {fix.note}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })()}
+      </div>
 
       {/* Upcoming & Completed Matches History (Each with its own separate filter) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -388,54 +535,42 @@ export const HomePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Quick Action Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Asymmetric Interactive Tools (2-column, no purple, no 3 equal cards) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
         <Link
           to="/predictions"
-          className="glass-card rounded-2xl p-5 hover:border-electric-500/40 transition group"
+          className="md:col-span-7 glass-card rounded-2xl p-5 hover:border-electric-500/40 transition group flex items-center justify-between gap-4"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="h-10 w-10 rounded-xl bg-electric-500/15 text-electric-400 flex items-center justify-center">
+          <div className="flex items-center gap-4">
+            <div className="h-11 w-11 rounded-xl bg-electric-500/15 text-electric-400 flex items-center justify-center shrink-0">
               <Target className="h-5 w-5" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-electric-400 transition" />
+            <div>
+              <h3 className="font-bold text-white">Over-by-Over Predictions</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Pick 0-5, 6-10, or 11+ runs before each over locks (10 pts exact, 3 pts adjacent).
+              </p>
+            </div>
           </div>
-          <h3 className="font-bold text-white">Predict Next Over</h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Pick 0-5, 6-10, or 11+ runs before the over starts to earn up to 10 pts.
-          </p>
+          <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-electric-400 transition shrink-0" />
         </Link>
 
         <Link
           to="/chat"
-          className="glass-card rounded-2xl p-5 hover:border-sky-500/40 transition group"
+          className="md:col-span-5 glass-card rounded-2xl p-5 hover:border-sky-500/40 transition group flex items-center justify-between gap-4"
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="h-10 w-10 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+          <div className="flex items-center gap-4">
+            <div className="h-11 w-11 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center shrink-0">
               <MessageSquare className="h-5 w-5" />
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-sky-400 transition" />
-          </div>
-          <h3 className="font-bold text-white">Live Fan Chat</h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Join the match-day conversation with AI-moderated real-time messaging.
-          </p>
-        </Link>
-
-        <Link
-          to="/ask"
-          className="glass-card rounded-2xl p-5 hover:border-purple-500/40 transition group"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="h-10 w-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center">
-              <Sparkles className="h-5 w-5" />
+            <div>
+              <h3 className="font-bold text-white">Live Fan Chat</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Real-time match room with AI moderation.
+              </p>
             </div>
-            <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-purple-400 transition" />
           </div>
-          <h3 className="font-bold text-white">Ask the Match AI</h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Get instant, verified stats on top scorers, partnerships, and run rates.
-          </p>
+          <ArrowRight className="h-4 w-4 text-slate-500 group-hover:text-sky-400 transition shrink-0" />
         </Link>
       </div>
 
@@ -480,7 +615,7 @@ export const HomePage: React.FC = () => {
         <div className="glass-card rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-400" />
+              <Trophy className="h-4 w-4 text-electric-400" />
               Top Predictors
             </h2>
             <Link
@@ -502,7 +637,7 @@ export const HomePage: React.FC = () => {
                   className="flex items-center justify-between rounded-xl bg-navy-900/70 border border-white/5 px-3.5 py-2.5"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="font-mono text-xs font-bold text-amber-400 w-5">
+                    <span className="font-mono text-xs font-bold text-electric-400 w-5">
                       #{entry.rank}
                     </span>
                     <span className="text-sm font-medium text-white">{entry.name}</span>
@@ -515,6 +650,7 @@ export const HomePage: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

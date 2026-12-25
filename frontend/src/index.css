@@ -11,6 +11,58 @@
   }
 }
 
+@keyframes tifo-wave-left {
+  0%, 100% {
+    transform: perspective(650px) rotateY(18deg) rotateX(3deg) skewY(1.2deg);
+  }
+  50% {
+    transform: perspective(650px) rotateY(24deg) rotateX(5deg) skewY(-0.8deg) translateY(-2px);
+  }
+}
+
+@keyframes tifo-wave-right {
+  0%, 100% {
+    transform: perspective(650px) rotateY(-18deg) rotateX(3deg) skewY(-1.2deg);
+  }
+  50% {
+    transform: perspective(650px) rotateY(-24deg) rotateX(5deg) skewY(0.8deg) translateY(-2px);
+  }
+}
+
+@keyframes tifo-sheen {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.tifo-cloth-left {
+  animation: tifo-wave-left 4.8s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.tifo-cloth-right {
+  animation: tifo-wave-right 4.8s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.tifo-sheen {
+  background: linear-gradient(
+    105deg,
+    rgba(0, 0, 0, 0.25) 0%,
+    rgba(255, 255, 255, 0.10) 24%,
+    rgba(0, 0, 0, 0.30) 46%,
+    rgba(255, 255, 255, 0.08) 68%,
+    rgba(0, 0, 0, 0.28) 92%
+  );
+  background-size: 220% 100%;
+  animation: tifo-sheen 4.8s ease-in-out infinite;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

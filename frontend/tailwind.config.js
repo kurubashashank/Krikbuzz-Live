@@ -11,9 +11,9 @@ export default {
           700: '#16213A',
         },
         electric: {
-          400: '#34F596',
-          500: '#00E676',
-          600: '#00C853',
+          400: 'rgb(var(--accent-primary-rgb, 239 68 68) / <alpha-value>)',
+          500: 'rgb(var(--accent-primary-rgb, 239 68 68) / <alpha-value>)',
+          600: 'rgb(var(--accent-secondary-rgb, 59 130 246) / <alpha-value>)',
         },
       },
       fontFamily: {

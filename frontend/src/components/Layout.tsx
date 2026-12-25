@@ -35,7 +35,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const isProfileActive = location.pathname === '/profile';
 
   return (
-    <div className="min-h-screen bg-navy-950 text-slate-50 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-transparent text-slate-50 flex flex-col lg:flex-row relative z-10">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 glass-panel border-r border-white/10 px-4 py-5 z-30">
         <Link to="/" className="mb-6 px-2">

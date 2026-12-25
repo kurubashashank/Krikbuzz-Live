@@ -110,7 +110,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ token: null, user: null });
   },
 
-  setMatch: (match) => set({ match }),
+  setMatch: (match) =>
+    set((state) => ({
+      match,
+      allMatches: state.allMatches.map((m) => (m.matchId === match.matchId ? { ...m, ...match } : m)),
+    })),
 
   setBallsInitial: (incoming) => {
     const seen = new Set<number>();

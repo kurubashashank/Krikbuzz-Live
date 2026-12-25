@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import { MatchData } from '../types';
 import { getMatchTheme } from '../lib/themeUtils';
 
@@ -36,6 +37,16 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
   const crr = calcRunRateDisplay(match.currentScore, match.legalBalls);
   const rrr = calcReqRunRateDisplay(match.target, match.currentScore, match.legalBalls, match.totalOvers);
   const runsNeeded = match.target !== null ? Math.max(0, match.target - match.currentScore) : null;
+
+  const scoreRef = useRef<HTMLSpanElement | null>(null);
+  useEffect(() => {
+    if (!scoreRef.current) return;
+    gsap.fromTo(
+      scoreRef.current,
+      { scale: 1.07, opacity: 0.85 },
+      { scale: 1, opacity: 1, duration: 0.35, ease: 'power2.out' }
+    );
+  }, [match.currentScore, match.currentWickets]);
 
   return (
     <div
@@ -105,7 +116,10 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
             <div>
               <div className="text-sm font-semibold text-slate-300">{batTeam?.name}</div>
               <div className="flex items-baseline gap-2.5">
-                <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono">
+                <span
+                  ref={scoreRef}
+                  className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white font-mono inline-block origin-left"
+                >
                   {match.currentScore}/{match.currentWickets}
                 </span>
                 <span className="text-base sm:text-lg font-semibold text-slate-400 font-mono">
@@ -123,7 +137,9 @@ export const ScoreboardCard: React.FC<{ match: MatchData; compact?: boolean }> =
             {rrr !== null && (
               <div className="rounded-xl bg-navy-900/70 border border-white/5 px-3 py-2">
                 <div className="text-[11px] text-slate-400 uppercase">RRR</div>
-                <div className="font-mono font-bold text-amber-400">{rrr}</div>
+                <div className="font-mono font-bold" style={{ color: theme.secondary }}>
+                  {rrr}
+                </div>
               </div>
             )}
             <div className="rounded-xl bg-navy-900/70 border border-white/5 px-3 py-2">

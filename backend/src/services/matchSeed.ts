@@ -318,7 +318,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
       maxInnings: 2,
       venue: 'MA Chidambaram Stadium, Chennai',
       team1Key: 'CHE',
-      team2Key: 'DEL',
+      team2Key: 'RR',
     },
     {
       matchId: 'odi-live-1',
@@ -372,9 +372,31 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     if (!m) {
       m = await Match.create(buildFreshMatchState(cfg.matchId, 0, 1, cfg));
       logger.info('Seeded live match', { matchId: cfg.matchId, format: cfg.format });
-    } else if (m.matchCategory !== cfg.matchCategory) {
-      m.matchCategory = cfg.matchCategory;
-      await m.save();
+    } else {
+      let dirty = false;
+      if (m.matchCategory !== cfg.matchCategory) {
+        m.matchCategory = cfg.matchCategory;
+        dirty = true;
+      }
+      const r1 = FRANCHISE_ROSTERS[cfg.team1Key];
+      const r2 = FRANCHISE_ROSTERS[cfg.team2Key];
+      if (r1 && m.teams[0] && m.teams[0].color !== r1.color) {
+        m.teams[0].color = r1.color;
+        dirty = true;
+      }
+      if (r2 && m.teams[1] && m.teams[1].color !== r2.color) {
+        m.teams[1].color = r2.color;
+        dirty = true;
+      }
+      if (
+        (cfg.matchId === 't20-live-2' && m.teams[1]?.shortName !== 'RR') ||
+        (cfg.matchId === 'women-live-1' && m.teams[0]?.shortName !== 'INDW')
+      ) {
+        const fresh = buildFreshMatchState(cfg.matchId, m.lastSeq, m.cycleNumber, cfg);
+        await Match.updateOne({ matchId: cfg.matchId }, { $set: fresh });
+        dirty = false;
+      }
+      if (dirty) await m.save();
     }
     if (cfg.matchId === 'demo') demoMatch = m;
   }

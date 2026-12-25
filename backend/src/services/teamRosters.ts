@@ -12,7 +12,7 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
   BLR: {
     name: 'Bengaluru Blasters',
     shortName: 'BLR',
-    color: '#00E676',
+    color: '#EF4444',
     squad: [
       { name: 'Aarav Nair', role: 'Opener (C)' },
       { name: 'Vikramaditya Rao', role: 'Wicketkeeper-Batter' },
@@ -40,7 +40,7 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
   MUM: {
     name: 'Mumbai Mavericks',
     shortName: 'MUM',
-    color: '#38BDF8',
+    color: '#3B82F6',
     squad: [
       { name: 'Ishaan Sawant', role: 'Opener (C)' },
       { name: 'Reyansh Thakur', role: 'Wicketkeeper-Batter' },
@@ -149,7 +149,7 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
   KOL: {
     name: 'Kolkata Knights',
     shortName: 'KOL',
-    color: '#A855F7',
+    color: '#38BDF8',
     squad: [
       { name: 'Shubham Chatterjee', role: 'Top-Order (C)' },
       { name: 'Anirban Sen', role: 'Wicketkeeper-Batter' },
@@ -228,7 +228,7 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
   ENG: {
     name: 'England Lions',
     shortName: 'ENG',
-    color: '#60A5FA',
+    color: '#E2E8F0',
     squad: [
       { name: 'Zak Crawley', role: 'Opener' },
       { name: 'Ben Duckett', role: 'Opener' },
@@ -254,7 +254,7 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
   RSA: {
     name: 'South Africa Proteas',
     shortName: 'RSA',
-    color: '#22C55E',
+    color: '#CBD5E1',
     squad: [
       { name: 'Aiden Markram', role: 'Opener' },
       { name: 'Tony de Zorzi', role: 'Opener' },
@@ -379,6 +379,32 @@ export const FRANCHISE_ROSTERS: Record<string, FranchiseRoster> = {
       bowlingCoach: 'Samad Fallah',
       physiotherapist: 'Dr. Rohan Patil',
       teamManager: 'Riyaz Bagwan',
+    },
+  },
+  RR: {
+    name: 'Rajasthan Royals',
+    shortName: 'RR',
+    color: '#EC4899',
+    squad: [
+      { name: 'Sanju Samson', role: 'Wicketkeeper (C)' },
+      { name: 'Yashasvi Jaiswal', role: 'Opener' },
+      { name: 'Riyan Parag', role: 'Middle-Order Batter' },
+      { name: 'Dhruv Jurel', role: 'Middle-Order Batter' },
+      { name: 'Shimron Hetmyer', role: 'Finisher' },
+      { name: 'Nitish Rana', role: 'All-Rounder' },
+      { name: 'Wanindu Hasaranga', role: 'Leg-Spinner' },
+      { name: 'Maheesh Theekshana', role: 'Off-Spinner' },
+      { name: 'Jofra Archer', role: 'Express Pace' },
+      { name: 'Sandeep Sharma', role: 'Swing Bowler' },
+      { name: 'Tushar Deshpande', role: 'Right-Arm Fast' },
+    ],
+    staff: {
+      headCoach: 'Rahul Dravid',
+      mentor: 'Kumar Sangakkara',
+      battingCoach: 'Vikram Rathour',
+      bowlingCoach: 'Shane Bond',
+      physiotherapist: 'Dr. John Gloster',
+      teamManager: 'Romi Bhinder',
     },
   },
 };
