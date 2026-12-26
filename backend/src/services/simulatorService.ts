@@ -16,6 +16,7 @@ import {
 } from './cricketEngine';
 import { buildFreshMatchState } from './matchSeed';
 import { scoreCompletedOver } from './predictionService';
+import { sendWicketPushNotifications } from './pushService';
 import { WsBallPayload, wsManager } from './wsManager';
 
 class SimulatorService {
@@ -512,6 +513,14 @@ class SimulatorService {
       };
       wsManager.broadcastBall(matchId, wsPayload);
       wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+
+      if (delivery.wicket) {
+        void sendWicketPushNotifications({
+          matchId,
+          batsman: currentBatsman,
+          score: `${match.currentScore}/${match.currentWickets}`,
+        });
+      }
 
       // Asynchronous AI commentary enrichment (non-blocking)
       void this.enrichBallCommentary(matchId, ballDoc._id.toString(), ballDoc);

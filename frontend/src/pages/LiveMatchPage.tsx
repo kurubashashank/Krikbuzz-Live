@@ -7,6 +7,8 @@ import { useAppStore } from '../store/useAppStore';
 import { ScoreboardCard, formatOversDisplay } from '../components/ScoreboardCard';
 import { MatchSwitcher } from '../components/MatchSwitcher';
 import { TeamTifoBanner } from '../components/TeamTifoBanner';
+import { InningsSummaryCard } from '../components/InningsSummaryCard';
+import { WicketNotifyButton } from '../components/WicketNotifyButton';
 import { getMatchTheme } from '../lib/themeUtils';
 
 export const LiveMatchPage: React.FC = () => {
@@ -114,6 +116,12 @@ export const LiveMatchPage: React.FC = () => {
       </div>
 
       <ScoreboardCard match={match} />
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <WicketNotifyButton />
+      </div>
+
+      <InningsSummaryCard matchId={activeMatchId} />
 
       {/* Team Stand Cloth Tifo Banners inside the Live Match view (Click -> jump to team scorecard) */}
       <div className="flex items-center justify-between gap-4 px-2 py-1">

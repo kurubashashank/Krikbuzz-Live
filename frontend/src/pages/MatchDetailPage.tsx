@@ -5,6 +5,7 @@ import { ArrowLeft, MapPin, Users, Award, Radio, ClipboardList, BarChart3, Troph
 import { apiRequest } from '../lib/api';
 import { MatchHistoryItem } from '../types';
 import { formatOversDisplay } from '../components/ScoreboardCard';
+import { InningsSummaryCard } from '../components/InningsSummaryCard';
 
 export const MatchDetailPage: React.FC = () => {
   const { matchId } = useParams<{ matchId: string }>();
@@ -76,6 +77,8 @@ export const MatchDetailPage: React.FC = () => {
         </div>
 
         <h1 className="text-xl sm:text-2xl font-extrabold text-white">{m.title}</h1>
+
+        {m.category === 'completed' && matchId && <InningsSummaryCard matchId={matchId} />}
 
         {m.category === 'completed' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

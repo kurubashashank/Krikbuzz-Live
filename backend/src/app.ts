@@ -6,6 +6,7 @@ import { errorHandler } from './middleware/errorHandler';
 import adminRoutes from './routes/adminRoutes';
 import authRoutes from './routes/authRoutes';
 import matchRoutes from './routes/matchRoutes';
+import pushRoutes from './routes/pushRoutes';
 
 export function createApp(): express.Application {
   const app = express();
@@ -39,6 +40,7 @@ export function createApp(): express.Application {
   app.use('/api/auth', authRoutes);
   app.use('/api/matches', matchRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/push', pushRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found', code: 'NOT_FOUND' });

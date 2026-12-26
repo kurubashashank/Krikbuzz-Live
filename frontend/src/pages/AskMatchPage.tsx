@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Sparkles, Send, Bot, User as UserIcon, ArrowRight, Users } from 'lucide-react';
+import { Sparkles, Send, Bot, User as UserIcon, ArrowRight, Users, Mic, MicOff, Volume2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { speakText, startVoiceRecognition } from '../lib/voice';
 import { useAppStore } from '../store/useAppStore';
 import { MatchSwitcher } from '../components/MatchSwitcher';
 
@@ -34,6 +35,7 @@ export const AskMatchPage: React.FC = () => {
   const activeMatchId = useAppStore((s) => s.activeMatchId);
   const addToast = useAppStore((s) => s.addToast);
   const [question, setQuestion] = useState('');
+  const [listening, setListening] = useState(false);
   const [history, setHistory] = useState<QAItem[]>([
     {
       id: 'welcome',
@@ -153,6 +155,21 @@ export const AskMatchPage: React.FC = () => {
                 }`}
               >
                 <div className="whitespace-pre-line">{item.text}</div>
+                {item.role === 'assistant' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!speakText(item.text)) {
+                        addToast('info', 'Speech synthesis is not supported in this browser');
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-electric-400 transition"
+                    title="Read answer aloud"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    Listen
+                  </button>
+                )}
 
                 {item.players && item.players.length > 0 && (
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -211,6 +228,30 @@ export const AskMatchPage: React.FC = () => {
             placeholder="Ask about live match, player career stats, or T20/ODI/Test records..."
             className="flex-1 rounded-xl bg-navy-900 border border-white/10 px-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-electric-500/60"
           />
+          <button
+            type="button"
+            onClick={() => {
+              if (listening) return;
+              setListening(true);
+              startVoiceRecognition({
+                onTranscript: (text) => {
+                  setQuestion(text);
+                  submitQuestion(text);
+                },
+                onError: (msg) => addToast('error', msg),
+                onEnd: () => setListening(false),
+              });
+            }}
+            aria-label="Voice Ask"
+            title="Speak your cricket question"
+            className={`inline-flex items-center justify-center rounded-xl border p-2.5 transition ${
+              listening
+                ? 'bg-rose-500/20 border-rose-400 text-rose-300 animate-pulse'
+                : 'bg-navy-900 border-white/10 text-slate-300 hover:text-electric-400'
+            }`}
+          >
+            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
           <button
             type="submit"
             disabled={askMutation.isPending || !question.trim()}

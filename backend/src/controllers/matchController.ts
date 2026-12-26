@@ -5,6 +5,7 @@ import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
 import { calculateRequiredRunRate, calculateRunRate, formatOvers } from '../services/cricketEngine';
+import { generateInningsSummary } from '../services/aiService';
 import { buildFreshMatchState } from '../services/matchSeed';
 import {
   getAllPlayerProfiles,
@@ -584,6 +585,110 @@ export async function getPlayerDetail(req: Request, res: Response, next: NextFun
       throw new NotFoundError('Player not found');
     }
     res.status(200).json({ player });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getInningsSummary(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const matchId = String(req.params.id);
+    const liveMatch = await Match.findOne({ matchId }).lean();
+    const histMatch = !liveMatch ? await MatchHistory.findOne({ matchId }).lean() : null;
+
+    if (!liveMatch && !histMatch) {
+      throw new NotFoundError('Match not found');
+    }
+
+    let teamName = 'Team';
+    let innings = 1;
+    let score = 0;
+    let wickets = 0;
+    let overs = '0.0';
+    let batsmanStats: Array<{ name: string; runs: number; balls: number }> = [];
+    let bowlerStats: Array<{ name: string; legalBalls: number; runs: number; wickets: number }> = [];
+    let fallOfWickets: Array<{ wicketNumber: number; runs: number; overs: string; batsman: string; bowler: string }> = [];
+
+    if (liveMatch) {
+      const useInn1 = liveMatch.innings1Summary && (liveMatch.legalBalls < 6 || liveMatch.status === 'innings_break');
+      if (useInn1 && liveMatch.innings1Summary) {
+        teamName = liveMatch.innings1Summary.teamName;
+        innings = 1;
+        score = liveMatch.innings1Summary.score;
+        wickets = liveMatch.innings1Summary.wickets;
+        overs = liveMatch.innings1Summary.overs;
+        batsmanStats = liveMatch.innings1Summary.batsmanStats || [];
+        bowlerStats = liveMatch.innings1Summary.bowlerStats || [];
+        fallOfWickets = liveMatch.innings1Summary.fallOfWickets || [];
+      } else {
+        teamName = liveMatch.teams[liveMatch.battingTeamIndex]?.name || liveMatch.title;
+        innings = liveMatch.innings;
+        score = liveMatch.currentScore;
+        wickets = liveMatch.currentWickets;
+        overs = formatOvers(liveMatch.legalBalls);
+        batsmanStats = liveMatch.batsmanStats || [];
+        bowlerStats = liveMatch.bowlerStats || [];
+        fallOfWickets = liveMatch.fallOfWickets || [];
+      }
+    } else if (histMatch?.scorecard) {
+      const inn = histMatch.scorecard.innings2 || histMatch.scorecard.innings1;
+      if (inn) {
+        teamName = inn.teamName;
+        innings = histMatch.scorecard.innings2 ? 2 : 1;
+        score = inn.score;
+        wickets = inn.wickets;
+        overs = inn.overs;
+        batsmanStats = inn.batsmanStats || [];
+        bowlerStats = inn.bowlerStats || [];
+        fallOfWickets = inn.fallOfWickets || [];
+      }
+    }
+
+    const sortedBat = [...batsmanStats].sort((a, b) => b.runs - a.runs || a.balls - b.balls);
+    const topScorer = sortedBat[0]
+      ? { name: sortedBat[0].name, runs: sortedBat[0].runs, balls: sortedBat[0].balls }
+      : null;
+
+    const sortedBowl = [...bowlerStats].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs);
+    const bestBowler = sortedBowl[0]
+      ? {
+          name: sortedBowl[0].name,
+          wickets: sortedBowl[0].wickets,
+          runs: sortedBowl[0].runs,
+          overs: formatOvers(sortedBowl[0].legalBalls),
+        }
+      : null;
+
+    let turningPoint = `Steady innings progression to ${score}/${wickets} (${overs} ov)`;
+    if (fallOfWickets.length > 0) {
+      const keyWicket = fallOfWickets[fallOfWickets.length - 1];
+      turningPoint = `Wicket #${keyWicket.wicketNumber}: ${keyWicket.batsman} fell at ${keyWicket.runs}/${keyWicket.wicketNumber} (${keyWicket.overs} ov) to ${keyWicket.bowler}`;
+    } else if (topScorer && topScorer.runs >= 30) {
+      turningPoint = `${topScorer.name}'s ${topScorer.runs} off ${topScorer.balls} balls set the tempo`;
+    }
+
+    const generated = await generateInningsSummary({
+      teamName,
+      score,
+      wickets,
+      overs,
+      topScorer,
+      bestBowler,
+      turningPoint,
+    });
+
+    res.status(200).json({
+      inningsSummary: {
+        matchId,
+        title: liveMatch?.title || histMatch?.title || matchId,
+        innings,
+        teamName,
+        score,
+        wickets,
+        overs,
+        ...generated,
+      },
+    });
   } catch (err) {
     next(err);
   }

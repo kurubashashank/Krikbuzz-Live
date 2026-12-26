@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Sparkles, X, Send, ArrowRight, Maximize2 } from 'lucide-react';
+import { Sparkles, X, Send, ArrowRight, Maximize2, Mic, MicOff, Volume2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { speakText, startVoiceRecognition } from '../lib/voice';
 import { useAppStore } from '../store/useAppStore';
 
 interface PlayerChip {
@@ -29,8 +30,10 @@ const QUICK_PROMPTS = [
 export const AskMatchBubble: React.FC = () => {
   const location = useLocation();
   const activeMatchId = useAppStore((s) => s.activeMatchId);
+  const addToast = useAppStore((s) => s.addToast);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
+  const [listening, setListening] = useState(false);
   const [messages, setMessages] = useState<BubbleMessage[]>([
     {
       id: 'init',
@@ -167,6 +170,21 @@ export const AskMatchBubble: React.FC = () => {
                   }`}
                 >
                   <div>{m.text}</div>
+                  {m.role === 'assistant' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!speakText(m.text)) {
+                          addToast('info', 'Speech synthesis is not supported in this browser');
+                        }
+                      }}
+                      className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-cyan-300 transition"
+                      title="Read answer aloud"
+                    >
+                      <Volume2 className="h-3 w-3" />
+                      Listen
+                    </button>
+                  )}
                   {m.players && m.players.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {m.players.map((pl, idx) => (
@@ -227,6 +245,30 @@ export const AskMatchBubble: React.FC = () => {
               placeholder="Ask Ask Match AI..."
               className="flex-1 rounded-full bg-navy-950/90 border border-white/15 focus:border-cyan-400/60 px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:outline-none"
             />
+            <button
+              type="button"
+              onClick={() => {
+                if (listening) return;
+                setListening(true);
+                startVoiceRecognition({
+                  onTranscript: (text) => {
+                    setInput(text);
+                    sendQuestion(text);
+                  },
+                  onError: (msg) => addToast('error', msg),
+                  onEnd: () => setListening(false),
+                });
+              }}
+              aria-label="Voice Ask"
+              title="Speak your cricket question"
+              className={`h-8 w-8 rounded-full border flex items-center justify-center transition shrink-0 ${
+                listening
+                  ? 'bg-rose-500/25 border-rose-400 text-rose-300 animate-pulse'
+                  : 'bg-navy-950/90 border-white/15 text-slate-300 hover:text-cyan-300'
+              }`}
+            >
+              {listening ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+            </button>
             <button
               type="submit"
               disabled={!input.trim() || askMutation.isPending}

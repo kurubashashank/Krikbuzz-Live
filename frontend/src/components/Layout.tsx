@@ -10,10 +10,12 @@ import {
   Shield,
   Megaphone,
   AlertTriangle,
+  WifiOff,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { AskMatchBubble } from './AskMatchBubble';
+import { WicketNotifyButton } from './WicketNotifyButton';
 import { getMatchTheme } from '../lib/themeUtils';
 import { useAppStore } from '../store/useAppStore';
 import { formatOversDisplay } from './ScoreboardCard';
@@ -32,6 +34,20 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const announcementBanner = useAppStore((s) => s.announcementBanner);
   const maintenanceBanner = useAppStore((s) => s.maintenanceBanner);
   const location = useLocation();
+  const [isOffline, setIsOffline] = React.useState(
+    () => typeof navigator !== 'undefined' && !navigator.onLine
+  );
+
+  React.useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, []);
 
   const batTeam = match?.teams[match.battingTeamIndex];
   const theme = getMatchTheme(match);
@@ -134,6 +150,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <WicketNotifyButton compact />
             <Link
               to={user ? '/profile' : '/auth'}
               className={`inline-flex items-center gap-2 rounded-full p-0.5 sm:pr-3 border transition ${
@@ -154,6 +171,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {/* Main Content */}
         <main className="flex-1 pb-20 lg:pb-8 min-w-0">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 sm:py-7 space-y-4">
+            {isOffline && (
+              <div className="rounded-xl bg-amber-500/20 border border-amber-500/40 px-4 py-2.5 flex items-center gap-2 text-xs font-semibold text-amber-200">
+                <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>You're offline — showing last known score</span>
+              </div>
+            )}
             {maintenanceBanner && (
               <div className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-4 py-2.5 flex items-center gap-2 text-xs text-amber-200">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />

@@ -56,6 +56,24 @@ class MatchWsClient {
         if (msg.type === 'ball' && typeof msg.seq === 'number' && msg.data) {
           const payload = msg.data as Omit<BallData, 'seq'>;
           useAppStore.getState().appendLiveBall({ ...payload, seq: msg.seq });
+          if (
+            payload.wicket &&
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            Notification.permission === 'granted' &&
+            localStorage.getItem('krikbuzz_wicket_notify') === '1'
+          ) {
+            const m = useAppStore.getState().match;
+            const scoreStr = m ? `${m.currentScore}/${m.currentWickets}` : '';
+            try {
+              new Notification('Krikbuzz Live • Wicket!', {
+                body: `Wicket! ${payload.batsman} out${scoreStr ? ` — ${scoreStr}` : ''}`,
+                icon: '/icons/icon-192.png',
+              });
+            } catch {
+              // Ignore in-app notification fallback errors
+            }
+          }
         } else if (msg.type === 'commentary' && typeof msg.seq === 'number' && msg.data) {
           const { commentary } = msg.data as { commentary: string };
           useAppStore.getState().updateBallCommentary(msg.seq, commentary);

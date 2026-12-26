@@ -3,6 +3,7 @@ import { askMatch, askSchema } from '../controllers/askController';
 import { chatSchema, getChatHistory, postChatMessage } from '../controllers/chatController';
 import {
   getFormatStandings,
+  getInningsSummary,
   getMatchBalls,
   getMatchHistory,
   getMatchHistoryDetail,
@@ -44,6 +45,7 @@ router.get('/series/:seriesId', getSeriesDetail);
 router.get('/history', getMatchHistory);
 router.get('/history/:matchId', getMatchHistoryDetail);
 router.get('/:id/balls', getMatchBalls);
+router.get('/:id/innings-summary', getInningsSummary);
 router.post('/:id/simulate', requireAuth, requireAdmin, validateBody(simulateSchema), simulateMatch);
 
 router.post('/:id/predictions', requireAuth, validateBody(predictionSchema), createPrediction);

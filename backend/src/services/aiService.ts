@@ -684,3 +684,59 @@ STRICT RULES:
   }
   return fallback;
 }
+
+export interface InningsHighlight {
+  label: 'Top Scorer' | 'Best Bowler' | 'Turning Point';
+  value: string;
+}
+
+export async function generateInningsSummary(params: {
+  teamName: string;
+  score: number;
+  wickets: number;
+  overs: string;
+  topScorer: { name: string; runs: number; balls: number } | null;
+  bestBowler: { name: string; wickets: number; runs: number; overs: string } | null;
+  turningPoint: string;
+}): Promise<{
+  summaryText: string;
+  highlights: [InningsHighlight, InningsHighlight, InningsHighlight];
+  source: 'ai' | 'deterministic';
+}> {
+  const highlights: [InningsHighlight, InningsHighlight, InningsHighlight] = [
+    {
+      label: 'Top Scorer',
+      value: params.topScorer
+        ? `${params.topScorer.name} — ${params.topScorer.runs} (${params.topScorer.balls}b)`
+        : 'No batting records yet',
+    },
+    {
+      label: 'Best Bowler',
+      value: params.bestBowler
+        ? `${params.bestBowler.name} — ${params.bestBowler.wickets}/${params.bestBowler.runs} (${params.bestBowler.overs} ov)`
+        : 'No bowling figures yet',
+    },
+    {
+      label: 'Turning Point',
+      value: params.turningPoint,
+    },
+  ];
+
+  const deterministicText = `${params.teamName} finished at ${params.score}/${params.wickets} in ${params.overs} overs. ${highlights[0].value}; ${highlights[1].value}.`;
+
+  if (env.GROQ_API_KEY || env.GEMINI_API_KEY) {
+    const systemPrompt = `You are a cricket broadcast analyst. Write a crisp 1-sentence innings summary using ONLY the verified JSON facts below. Never invent any stats or player names.`;
+    const userPrompt = `Facts: ${JSON.stringify({
+      teamName: params.teamName,
+      score: `${params.score}/${params.wickets}`,
+      overs: params.overs,
+      highlights,
+    })}`;
+    const llmText = await callLLM(systemPrompt, userPrompt, 120);
+    if (llmText && llmText.trim().length > 10) {
+      return { summaryText: llmText.trim(), highlights, source: 'ai' };
+    }
+  }
+
+  return { summaryText: deterministicText, highlights, source: 'deterministic' };
+}

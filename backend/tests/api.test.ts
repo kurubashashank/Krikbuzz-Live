@@ -294,4 +294,38 @@ describe('Krikbuzz Live REST API', () => {
       .send({ action: 'tick' });
     expect(simRes.status).toBe(403);
   });
+
+  it('returns AI innings summary with 3 highlights and supports push subscription', async () => {
+    await simulatorService.tick('demo', {
+      batRuns: 4,
+      extras: 0,
+      extraType: null,
+      wicket: false,
+      wicketType: null,
+    });
+    const sumRes = await request(app).get('/api/matches/demo/innings-summary');
+    expect(sumRes.status).toBe(200);
+    expect(sumRes.body.inningsSummary.highlights).toHaveLength(3);
+    expect(sumRes.body.inningsSummary.highlights.map((h: { label: string }) => h.label)).toEqual([
+      'Top Scorer',
+      'Best Bowler',
+      'Turning Point',
+    ]);
+
+    const keyRes = await request(app).get('/api/push/vapid-public-key');
+    expect(keyRes.status).toBe(200);
+    expect(typeof keyRes.body.enabled).toBe('boolean');
+
+    const subRes = await request(app)
+      .post('/api/push/subscribe')
+      .send({
+        subscription: {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/test-sub-1',
+          keys: { p256dh: 'test-p256dh', auth: 'test-auth' },
+        },
+        matchId: 'demo',
+      });
+    expect(subRes.status).toBe(201);
+    expect(subRes.body.subscribed).toBe(true);
+  });
 });
