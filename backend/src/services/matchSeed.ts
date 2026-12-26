@@ -709,7 +709,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     { $set: { legalBalls: 120, currentOver: 20 } }
   );
 
-  // Clean up any historical cycle records with impossible scores/format mismatches
+  // Clean up any historical cycle records with impossible scores/format mismatches or duplicates
   await MatchHistory.deleteMany({
     cycleNumber: { $exists: true },
     $or: [
@@ -720,6 +720,34 @@ export async function ensureDemoMatch(): Promise<IMatch> {
       { 'team2.score': { $regex: /\/(1[1-9]|[2-9]\d)\b/ } },
     ],
   });
+
+  const cycleDocs = await MatchHistory.find({
+    category: 'completed',
+    cycleNumber: { $exists: true },
+  })
+    .sort({ scheduledAt: -1 })
+    .lean();
+  const seenCycleIds = new Set<string>();
+  const invalidIds: unknown[] = [];
+  for (const doc of cycleDocs) {
+    if (seenCycleIds.has(doc.matchId)) {
+      invalidIds.push(doc._id);
+      continue;
+    }
+    seenCycleIds.add(doc.matchId);
+    const m1 = doc.team1?.score?.match(/^(\d+)\s*\/\s*(\d+)/);
+    const m2 = doc.team2?.score?.match(/^(\d+)\s*\/\s*(\d+)/);
+    if (m1 && m2 && !doc.team1?.score?.includes('&') && !doc.team2?.score?.includes('&')) {
+      const s1 = parseInt(m1[1], 10);
+      const s2 = parseInt(m2[1], 10);
+      if (s2 > s1 + 6) {
+        invalidIds.push(doc._id);
+      }
+    }
+  }
+  if (invalidIds.length > 0) {
+    await MatchHistory.deleteMany({ _id: { $in: invalidIds } });
+  }
 
   return demoMatch!;
 }

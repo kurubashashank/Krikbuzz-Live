@@ -80,8 +80,8 @@ describe('Admin Panel API & RBAC', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         matchId: 'test-cms-1',
-        team1Name: 'Chennai Super Kings',
-        team1Short: 'CHE',
+        team1Name: 'TEST Final Check XI',
+        team1Short: 'TFC',
         team2Name: 'Rajasthan Royals',
         team2Short: 'RAJ',
         format: 'T20',
@@ -90,6 +90,15 @@ describe('Admin Panel API & RBAC', () => {
       });
     expect(createRes.status).toBe(201);
     expect(createRes.body.match.matchId).toBe('test-cms-1');
+
+    // Search by team name (case-insensitive partial match)
+    const searchRes = await request(app)
+      .get('/api/admin/matches?q=TEST%20Final%20Check')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(searchRes.status).toBe(200);
+    expect(searchRes.body.matches.some((m: { matchId: string }) => m.matchId === 'test-cms-1')).toBe(
+      true
+    );
 
     const editRes = await request(app)
       .patch('/api/admin/matches/test-cms-1')

@@ -125,12 +125,16 @@ export async function listAdminMatches(
     if (status && status !== 'all') filter.status = status;
     if (format && format !== 'all') filter.format = format;
     if (q) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { matchId: { $regex: q, $options: 'i' } },
-        { venue: { $regex: q, $options: 'i' } },
-        { 'teams.name': { $regex: q, $options: 'i' } },
-        { 'teams.shortName': { $regex: q, $options: 'i' } },
+        { title: { $regex: escaped, $options: 'i' } },
+        { matchId: { $regex: escaped, $options: 'i' } },
+        { venue: { $regex: escaped, $options: 'i' } },
+        { city: { $regex: escaped, $options: 'i' } },
+        { seriesName: { $regex: escaped, $options: 'i' } },
+        { status: { $regex: escaped, $options: 'i' } },
+        { 'teams.name': { $regex: escaped, $options: 'i' } },
+        { 'teams.shortName': { $regex: escaped, $options: 'i' } },
       ];
     }
 

@@ -103,9 +103,19 @@ export async function getMatchHistory(
         .limit(40)
         .lean(),
     ]);
-    const completedRaw = [...seededCompleted, ...cycleCompleted].sort(
-      (a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
-    );
+    const seenIds = new Set<string>();
+    const completedRaw = [...seededCompleted, ...cycleCompleted]
+      .sort((a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime())
+      .filter((item) => {
+        if (seenIds.has(item.matchId)) return false;
+        seenIds.add(item.matchId);
+        const s1 = parseScoreText(item.team1?.score);
+        const s2 = parseScoreText(item.team2?.score);
+        if (s1 && s2 && s2.runs > s1.runs + 6) return false;
+        if (s1 && s1.wickets > 10) return false;
+        if (s2 && s2.wickets > 10) return false;
+        return true;
+      });
     const completed = completedRaw.map((raw) => {
       const m = reconcileCompletedResultText(raw);
       return {

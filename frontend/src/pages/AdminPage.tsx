@@ -325,11 +325,21 @@ export const AdminPage: React.FC = () => {
   const allMatchesList = matchesData?.matches || [];
   const activeMatch = allMatchesList.find((m) => m.matchId === selectedMatchId) || allMatchesList[0];
 
+  const removeFromMatchesCache = (targetMatchId: string) => {
+    queryClient.setQueriesData<{ matches: MatchData[] }>(
+      { queryKey: ['admin', 'matches'] },
+      (old) =>
+        old
+          ? { matches: old.matches.filter((item) => item.matchId !== targetMatchId) }
+          : old
+    );
+  };
+
   const runAction = async (fn: () => Promise<void>, successMsg: string) => {
     try {
       await fn();
+      await queryClient.invalidateQueries({ queryKey: ['admin'] });
       addToast('success', successMsg);
-      void queryClient.invalidateQueries({ queryKey: ['admin'] });
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Action failed');
     }
@@ -678,7 +688,7 @@ export const AdminPage: React.FC = () => {
                             onClick={() =>
                               void runAction(async () => {
                                 await apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' });
-                                await queryClient.invalidateQueries({ queryKey: ['admin', 'matches'] });
+                                removeFromMatchesCache(m.matchId);
                                 await refetchMatches();
                               }, 'Match restored!')
                             }
@@ -697,7 +707,7 @@ export const AdminPage: React.FC = () => {
                                   await apiRequest(`/api/admin/matches/${m.matchId}/permanent`, {
                                     method: 'DELETE',
                                   });
-                                  await queryClient.invalidateQueries({ queryKey: ['admin', 'matches'] });
+                                  removeFromMatchesCache(m.matchId);
                                   await refetchMatches();
                                 },
                               })
@@ -721,7 +731,8 @@ export const AdminPage: React.FC = () => {
                               message: `Move "${m.title}" (${m.matchId}) to trash? Fans will no longer see it.`,
                               onConfirm: async () => {
                                 await apiRequest(`/api/admin/matches/${m.matchId}`, { method: 'DELETE' });
-                                void refetchMatches();
+                                removeFromMatchesCache(m.matchId);
+                                await refetchMatches();
                               },
                             });
                           }}
