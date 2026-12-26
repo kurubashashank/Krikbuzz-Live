@@ -63,6 +63,7 @@ export interface MatchData {
   maxInnings?: number;
   venue?: string;
   city?: string;
+  seriesName?: string;
   statusBanner?: string | null;
   featured?: boolean;
   isDeleted?: boolean;

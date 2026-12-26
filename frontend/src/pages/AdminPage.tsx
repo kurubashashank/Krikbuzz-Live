@@ -28,6 +28,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { filterAdminMatches } from '../lib/adminFilters';
 import { useAppStore } from '../store/useAppStore';
 import { MatchCategory, MatchData, MatchFormat } from '../types';
 
@@ -69,6 +70,7 @@ export const AdminPage: React.FC = () => {
   const [confirmDialog, setConfirmDialog] = useState<{
     title: string;
     message: string;
+    skipToast?: boolean;
     onConfirm: () => Promise<void>;
   } | null>(null);
 
@@ -188,12 +190,10 @@ export const AdminPage: React.FC = () => {
   });
 
   const { data: matchesData, refetch: refetchMatches } = useQuery({
-    queryKey: ['admin', 'matches', matchFilterStatus, matchFilterFormat, matchSearch, includeTrash],
+    queryKey: ['admin', 'matches', includeTrash],
     queryFn: () =>
       apiRequest<{ matches: MatchData[] }>(
-        `/api/admin/matches?status=${matchFilterStatus}&format=${matchFilterFormat}&q=${encodeURIComponent(
-          matchSearch
-        )}&includeDeleted=${includeTrash}`
+        `/api/admin/matches?status=all&format=all&includeDeleted=${includeTrash}`
       ),
     enabled: isAdmin,
   });
@@ -322,8 +322,14 @@ export const AdminPage: React.FC = () => {
     );
   }
 
-  const allMatchesList = matchesData?.matches || [];
-  const activeMatch = allMatchesList.find((m) => m.matchId === selectedMatchId) || allMatchesList[0];
+  const rawMatchesList = matchesData?.matches || [];
+  const allMatchesList = filterAdminMatches(rawMatchesList, {
+    search: matchSearch,
+    status: matchFilterStatus,
+    format: matchFilterFormat,
+    includeTrash,
+  });
+  const activeMatch = rawMatchesList.find((m) => m.matchId === selectedMatchId) || rawMatchesList[0];
 
   const removeFromMatchesCache = (targetMatchId: string) => {
     queryClient.setQueriesData<{ matches: MatchData[] }>(
@@ -333,6 +339,27 @@ export const AdminPage: React.FC = () => {
           ? { matches: old.matches.filter((item) => item.matchId !== targetMatchId) }
           : old
     );
+  };
+
+  const runOptimisticMatchMutation = async (
+    targetMatchId: string,
+    apiFn: () => Promise<unknown>,
+    successMsg: string
+  ) => {
+    const snapshots = queryClient.getQueriesData<{ matches: MatchData[] }>({
+      queryKey: ['admin', 'matches'],
+    });
+    removeFromMatchesCache(targetMatchId);
+    try {
+      await apiFn();
+      addToast('success', successMsg);
+      void queryClient.invalidateQueries({ queryKey: ['admin'] });
+    } catch (err) {
+      for (const [key, data] of snapshots) {
+        queryClient.setQueryData(key, data);
+      }
+      addToast('error', err instanceof Error ? err.message : 'Action failed');
+    }
   };
 
   const runAction = async (fn: () => Promise<void>, successMsg: string) => {
@@ -500,7 +527,7 @@ export const AdminPage: React.FC = () => {
                   onSubmit={(e) => {
                     e.preventDefault();
                     void runAction(async () => {
-                      await apiRequest('/api/admin/matches', {
+                      const createdRes = await apiRequest<{ match: MatchData }>('/api/admin/matches', {
                         method: 'POST',
                         body: JSON.stringify({
                           ...newMatch,
@@ -511,6 +538,15 @@ export const AdminPage: React.FC = () => {
                         }),
                       });
                       setShowAddMatch(false);
+                      if (createdRes?.match) {
+                        queryClient.setQueryData<{ matches: MatchData[] }>(
+                          ['admin', 'matches', false],
+                          (old) =>
+                            old
+                              ? { matches: [createdRes.match, ...old.matches] }
+                              : { matches: [createdRes.match] }
+                        );
+                      }
                       void refetchMatches();
                     }, 'Match created and broadcast live!');
                   }}
@@ -686,11 +722,11 @@ export const AdminPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() =>
-                              void runAction(async () => {
-                                await apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' });
-                                removeFromMatchesCache(m.matchId);
-                                await refetchMatches();
-                              }, 'Match restored!')
+                              void runOptimisticMatchMutation(
+                                m.matchId,
+                                () => apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' }),
+                                'Match restored!'
+                              )
                             }
                             className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1"
                             title="Restore Match"
@@ -703,13 +739,16 @@ export const AdminPage: React.FC = () => {
                               setConfirmDialog({
                                 title: 'Delete Permanently',
                                 message: `Permanently delete "${m.title}" (${m.matchId})? This cannot be undone.`,
-                                onConfirm: async () => {
-                                  await apiRequest(`/api/admin/matches/${m.matchId}/permanent`, {
-                                    method: 'DELETE',
-                                  });
-                                  removeFromMatchesCache(m.matchId);
-                                  await refetchMatches();
-                                },
+                                skipToast: true,
+                                onConfirm: () =>
+                                  runOptimisticMatchMutation(
+                                    m.matchId,
+                                    () =>
+                                      apiRequest(`/api/admin/matches/${m.matchId}/permanent`, {
+                                        method: 'DELETE',
+                                      }),
+                                    'Match permanently deleted!'
+                                  ),
                               })
                             }
                             className="rounded-lg border border-rose-500/30 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 inline-flex items-center gap-1"
@@ -729,11 +768,13 @@ export const AdminPage: React.FC = () => {
                             setConfirmDialog({
                               title: 'Soft-Delete Match',
                               message: `Move "${m.title}" (${m.matchId}) to trash? Fans will no longer see it.`,
-                              onConfirm: async () => {
-                                await apiRequest(`/api/admin/matches/${m.matchId}`, { method: 'DELETE' });
-                                removeFromMatchesCache(m.matchId);
-                                await refetchMatches();
-                              },
+                              skipToast: true,
+                              onConfirm: () =>
+                                runOptimisticMatchMutation(
+                                  m.matchId,
+                                  () => apiRequest(`/api/admin/matches/${m.matchId}`, { method: 'DELETE' }),
+                                  'Match deleted!'
+                                ),
                             });
                           }}
                           className={`rounded-lg border p-2 text-xs ${
@@ -749,6 +790,11 @@ export const AdminPage: React.FC = () => {
                     </div>
                   </div>
                 ))}
+                {allMatchesList.length === 0 && (
+                  <div className="glass-card rounded-2xl p-6 text-center text-xs text-slate-400">
+                    {includeTrash ? 'Trash is empty.' : 'No matches found.'}
+                  </div>
+                )}
               </div>
 
               {editingMatch && (
@@ -1551,8 +1597,13 @@ export const AdminPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const fn = confirmDialog.onConfirm;
+                  const skip = confirmDialog.skipToast;
                   setConfirmDialog(null);
-                  void runAction(fn, 'Action completed');
+                  if (skip) {
+                    void fn();
+                  } else {
+                    void runAction(fn, 'Action completed');
+                  }
                 }}
                 className="rounded-xl bg-rose-500 text-white font-bold px-4 py-2 text-xs"
               >
