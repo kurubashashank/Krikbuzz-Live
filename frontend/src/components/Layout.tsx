@@ -15,6 +15,7 @@ import {
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
 import { AskMatchBubble } from './AskMatchBubble';
+import { NotificationBell } from './NotificationBell';
 import { WicketNotifyButton } from './WicketNotifyButton';
 import { getMatchTheme } from '../lib/themeUtils';
 import { useAppStore } from '../store/useAppStore';
@@ -151,6 +152,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <WicketNotifyButton compact />
+            <NotificationBell />
             <Link
               to={user ? '/profile' : '/auth'}
               className={`inline-flex items-center gap-2 rounded-full p-0.5 sm:pr-3 border transition ${

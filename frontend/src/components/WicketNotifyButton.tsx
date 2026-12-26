@@ -16,62 +16,58 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+export async function subscribeWicketWebPush(matchId: string): Promise<void> {
+  const keyRes = await apiRequest<{ enabled: boolean; publicKey: string | null }>(
+    '/api/push/vapid-public-key'
+  ).catch(() => ({ enabled: false, publicKey: null }));
+
+  if (keyRes.enabled && keyRes.publicKey && 'serviceWorker' in navigator && 'PushManager' in window) {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey) as unknown as BufferSource,
+    });
+    const json = sub.toJSON();
+    if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+      await apiRequest('/api/push/subscribe', {
+        method: 'POST',
+        body: JSON.stringify({
+          subscription: {
+            endpoint: json.endpoint,
+            keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+          },
+          matchId: matchId || 'all',
+        }),
+      });
+    }
+  }
+}
+
 export const WicketNotifyButton: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const activeMatchId = useAppStore((s) => s.activeMatchId);
   const addToast = useAppStore((s) => s.addToast);
-  const [enabled, setEnabled] = useState(
-    () => typeof window !== 'undefined' && localStorage.getItem(WICKET_NOTIFY_STORAGE_KEY) === '1'
-  );
+  const enabled = useAppStore((s) => s.notificationPrefs.wickets);
+  const setNotificationPref = useAppStore((s) => s.setNotificationPref);
   const [busy, setBusy] = useState(false);
 
   const handleClick = async () => {
     if (enabled) {
-      localStorage.removeItem(WICKET_NOTIFY_STORAGE_KEY);
-      setEnabled(false);
+      setNotificationPref('wickets', false);
       addToast('info', 'Wicket notifications disabled');
-      return;
-    }
-
-    if (typeof window === 'undefined' || !('Notification' in window)) {
-      addToast('error', 'Browser notifications are not supported on this device');
       return;
     }
 
     setBusy(true);
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        addToast('info', 'Notification permission denied — enable it in browser settings');
-        return;
-      }
-
-      const keyRes = await apiRequest<{ enabled: boolean; publicKey: string | null }>(
-        '/api/push/vapid-public-key'
-      ).catch(() => ({ enabled: false, publicKey: null }));
-
-      if (keyRes.enabled && keyRes.publicKey && 'serviceWorker' in navigator && 'PushManager' in window) {
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey) as unknown as BufferSource,
-        });
-        const json = sub.toJSON();
-        if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
-          await apiRequest('/api/push/subscribe', {
-            method: 'POST',
-            body: JSON.stringify({
-              subscription: {
-                endpoint: json.endpoint,
-                keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-              },
-              matchId: activeMatchId || 'all',
-            }),
-          });
+      if (typeof window !== 'undefined' && 'Notification' in window) {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          await subscribeWicketWebPush(activeMatchId);
+        } else {
+          addToast('info', 'Browser push denied — in-app bell alerts enabled while tab is open.');
         }
       }
-
-      localStorage.setItem(WICKET_NOTIFY_STORAGE_KEY, '1');
-      setEnabled(true);
+      setNotificationPref('wickets', true);
       addToast('success', 'Wicket alerts enabled!');
     } catch (err) {
       addToast('error', err instanceof Error ? err.message : 'Could not enable notifications');

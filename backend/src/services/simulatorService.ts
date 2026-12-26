@@ -139,7 +139,32 @@ class SimulatorService {
           match.status = 'completed';
         }
         await match.save();
+
+      if (match.status === 'innings_break') {
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'innings_break',
+          matchId,
+          title: match.title,
+          message: `Innings Break: ${match.title} — Target ${match.target ?? match.currentScore + 1}`,
+        });
+      } else if (match.status === 'completed' && match.resultText) {
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'match_result',
+          matchId,
+          title: match.title,
+          message: `Result: ${match.resultText}`,
+        });
+      }
         wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'match_start',
+          matchId,
+          title: match.title,
+          message: `${match.title} — Innings ${match.innings} underway!`,
+        });
         return null;
       }
 
@@ -159,6 +184,13 @@ class SimulatorService {
         await Match.updateOne({ matchId }, { $set: fresh });
         await Ball.deleteMany({ matchId }); // Keep match clean per cycle while preserving lastSeq
         wsManager.broadcastEvent(matchId, { type: 'match_reset', cycleNumber: match.cycleNumber + 1 });
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'match_start',
+          matchId,
+          title: fresh.title,
+          message: `${fresh.title} — New match cycle starting!`,
+        });
         return null;
       }
 
@@ -199,6 +231,13 @@ class SimulatorService {
         await match.save();
 
         wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'match_start',
+          matchId,
+          title: match.title,
+          message: `${match.title} — Innings ${match.innings} underway!`,
+        });
         return null;
       }
 
@@ -484,6 +523,24 @@ class SimulatorService {
       }
 
       await match.save();
+
+      if (match.status === 'innings_break') {
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'innings_break',
+          matchId,
+          title: match.title,
+          message: `Innings Break: ${match.title} — Target ${match.target ?? match.currentScore + 1}`,
+        });
+      } else if (match.status === 'completed' && match.resultText) {
+        wsManager.broadcastGlobal({
+          type: 'match_alert',
+          subType: 'match_result',
+          matchId,
+          title: match.title,
+          message: `Result: ${match.resultText}`,
+        });
+      }
 
       // Score predictions if an over just completed
       if (overJustCompleted) {

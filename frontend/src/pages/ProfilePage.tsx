@@ -1,10 +1,11 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { LogOut, Shield, Trophy, Target, User as UserIcon } from 'lucide-react';
+import { LogOut, Shield, Trophy, Target, User as UserIcon, Bell } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import { useAppStore } from '../store/useAppStore';
+import { NotificationCategory, useAppStore } from '../store/useAppStore';
 import { Avatar } from '../components/Avatar';
+import { subscribeWicketWebPush } from '../components/WicketNotifyButton';
 
 interface MeResponse {
   user: {
@@ -24,8 +25,11 @@ interface MeResponse {
 export const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const user = useAppStore((s) => s.user);
+  const activeMatchId = useAppStore((s) => s.activeMatchId);
   const logout = useAppStore((s) => s.logout);
   const addToast = useAppStore((s) => s.addToast);
+  const notificationPrefs = useAppStore((s) => s.notificationPrefs);
+  const setNotificationPref = useAppStore((s) => s.setNotificationPref);
 
   const { data } = useQuery({
     queryKey: ['auth', 'me', user?._id],
@@ -118,6 +122,81 @@ export const ProfilePage: React.FC = () => {
           <div className="mt-2 text-3xl font-extrabold font-mono text-white">
             {data?.stats.correctPredictions ?? 0}
           </div>
+        </div>
+      </div>
+
+      <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Bell className="h-4 w-4 text-electric-400" />
+            Notification Preferences
+          </h2>
+          <p className="text-xs text-slate-400">
+            Opt-in alerts delivered to your header notification bell (and browser push for wickets when enabled).
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {(
+            [
+              {
+                key: 'wickets' as NotificationCategory,
+                label: 'Wickets',
+                desc: 'Priority Web Push + instant wicket alerts',
+              },
+              {
+                key: 'matchAlerts' as NotificationCategory,
+                label: 'Match alerts',
+                desc: 'Match start, toss result, innings break & final result',
+              },
+              {
+                key: 'predictionResults' as NotificationCategory,
+                label: 'Prediction results',
+                desc: 'Over scored notifications & points won',
+              },
+              {
+                key: 'announcements' as NotificationCategory,
+                label: 'Announcements',
+                desc: 'Admin broadcasts & match updates',
+              },
+            ] as const
+          ).map((item) => {
+            const on = notificationPrefs[item.key];
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={async () => {
+                  const nextVal = !on;
+                  if (nextVal && typeof window !== 'undefined' && 'Notification' in window) {
+                    const perm = await Notification.requestPermission().catch(() => 'denied');
+                    if (perm === 'granted' && item.key === 'wickets') {
+                      await subscribeWicketWebPush(activeMatchId).catch(() => undefined);
+                    }
+                  }
+                  setNotificationPref(item.key, nextVal);
+                  addToast('info', `${item.label} notifications ${nextVal ? 'enabled' : 'disabled'}`);
+                }}
+                className={`text-left rounded-xl p-3.5 border transition flex items-center justify-between gap-3 ${
+                  on
+                    ? 'bg-electric-500/15 border-electric-500/40'
+                    : 'bg-navy-900/60 border-white/10 hover:border-white/20'
+                }`}
+              >
+                <div>
+                  <div className="text-xs font-bold text-white">{item.label}</div>
+                  <div className="text-[11px] text-slate-400">{item.desc}</div>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    on ? 'bg-electric-500 text-navy-950' : 'bg-white/10 text-slate-400'
+                  }`}
+                >
+                  {on ? 'On' : 'Off'}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

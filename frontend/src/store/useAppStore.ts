@@ -7,6 +7,30 @@ export interface ToastItem {
   message: string;
 }
 
+export type NotificationCategory =
+  | 'wickets'
+  | 'matchAlerts'
+  | 'predictionResults'
+  | 'announcements';
+
+export interface NotificationPrefs {
+  wickets: boolean;
+  matchAlerts: boolean;
+  predictionResults: boolean;
+  announcements: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  category: NotificationCategory;
+  title: string;
+  body: string;
+  matchId?: string;
+  route: string;
+  timestamp: string;
+  read: boolean;
+}
+
 interface AppState {
   token: string | null;
   user: AuthUser | null;
@@ -21,9 +45,16 @@ interface AppState {
   toasts: ToastItem[];
   announcementBanner: string;
   maintenanceBanner: string;
+  notificationPrefs: NotificationPrefs;
+  notifications: AppNotification[];
 
   setAuth: (token: string, user: AuthUser) => void;
   logout: () => void;
+  setNotificationPref: (key: NotificationCategory, value: boolean) => void;
+  pushNotification: (item: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
   setActiveMatchId: (matchId: string) => void;
   setAllMatches: (matches: MatchData[]) => void;
   upsertMatch: (match: MatchData) => void;
@@ -43,6 +74,25 @@ interface AppState {
 
 const STORAGE_TOKEN_KEY = 'krikbuzz_token';
 const STORAGE_USER_KEY = 'krikbuzz_user';
+const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
+  wickets: false,
+  matchAlerts: false,
+  predictionResults: false,
+  announcements: false,
+};
+
+function loadNotifPrefs(userId?: string | null): NotificationPrefs {
+  try {
+    const raw = localStorage.getItem(`krikbuzz_notif_prefs_${userId || 'guest'}`);
+    if (raw) return { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(raw) };
+    if (localStorage.getItem('krikbuzz_wicket_notify') === '1') {
+      return { ...DEFAULT_NOTIF_PREFS, wickets: true };
+    }
+  } catch {
+    // Ignore
+  }
+  return { ...DEFAULT_NOTIF_PREFS };
+}
 
 function loadInitialAuth(): { token: string | null; user: AuthUser | null } {
   try {
@@ -73,6 +123,60 @@ export const useAppStore = create<AppState>((set, get) => ({
   toasts: [],
   announcementBanner: '',
   maintenanceBanner: '',
+  notificationPrefs: loadNotifPrefs(initialAuth.user?._id),
+  notifications: [],
+
+  setNotificationPref: (key, value) => {
+    const userId = get().user?._id;
+    const next = { ...get().notificationPrefs, [key]: value };
+    try {
+      localStorage.setItem(`krikbuzz_notif_prefs_${userId || 'guest'}`, JSON.stringify(next));
+      if (key === 'wickets') {
+        if (value) localStorage.setItem('krikbuzz_wicket_notify', '1');
+        else localStorage.removeItem('krikbuzz_wicket_notify');
+      }
+    } catch {
+      // Ignore
+    }
+    set({ notificationPrefs: next });
+  },
+
+  pushNotification: (item) => {
+    const prefs = get().notificationPrefs;
+    if (!prefs[item.category]) return;
+
+    const notif: AppNotification = {
+      ...item,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+      read: false,
+    };
+    set((state) => ({ notifications: [notif, ...state.notifications].slice(0, 40) }));
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        new Notification(notif.title, { body: notif.body, icon: '/icons/icon-192.png' });
+      } catch {
+        // Ignore in-app notification fallback errors
+      }
+    }
+  },
+
+  markNotificationRead: (id) =>
+    set((state) => ({
+      notifications: state.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)),
+    })),
+
+  markAllNotificationsRead: () =>
+    set((state) => ({
+      notifications: state.notifications.map((n) => ({ ...n, read: true })),
+    })),
+
+  clearNotifications: () => set({ notifications: [] }),
 
   setBanners: (banners) =>
     set((state) => ({
@@ -140,7 +244,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch {
       // Ignore
     }
-    set({ token, user });
+    set({ token, user, notificationPrefs: loadNotifPrefs(user._id) });
   },
 
   logout: () => {
@@ -150,7 +254,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch {
       // Ignore
     }
-    set({ token: null, user: null });
+    set({ token: null, user: null, notificationPrefs: loadNotifPrefs(null) });
   },
 
   setMatch: (match) =>

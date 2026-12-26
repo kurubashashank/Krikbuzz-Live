@@ -249,6 +249,15 @@ export async function createAdminMatch(
     );
 
     wsManager.broadcastGlobal({ type: 'match_created', data: created.toObject() });
+    wsManager.broadcastGlobal({
+      type: 'match_alert',
+      subType: created.tossWinner ? 'toss_result' : 'match_start',
+      matchId: created.matchId,
+      title: created.title,
+      message: created.tossWinner
+        ? `Toss: ${created.tossWinner} won the toss and elected to ${created.tossDecision || 'bat'} (${created.title})`
+        : `New Match: ${created.title} (${created.format})`,
+    });
     res.status(201).json({ match: created });
   } catch (err) {
     next(err);
@@ -311,6 +320,23 @@ export async function updateAdminMatch(
     );
 
     wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+    if (allowed.tossWinner) {
+      wsManager.broadcastGlobal({
+        type: 'match_alert',
+        subType: 'toss_result',
+        matchId,
+        title: match.title,
+        message: `Toss: ${allowed.tossWinner} won the toss and chose to ${allowed.tossDecision || match.tossDecision || 'bat'}`,
+      });
+    } else if (allowed.status === 'completed' && match.resultText) {
+      wsManager.broadcastGlobal({
+        type: 'match_alert',
+        subType: 'match_result',
+        matchId,
+        title: match.title,
+        message: `Result: ${match.resultText}`,
+      });
+    }
     res.status(200).json({ match });
   } catch (err) {
     next(err);

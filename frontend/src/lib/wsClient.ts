@@ -51,28 +51,27 @@ class MatchWsClient {
           announcementBanner?: string;
           maintenanceBanner?: string;
           message?: string;
+          subType?: string;
+          title?: string;
+          userId?: string;
+          over?: number;
+          points?: number;
+          actualRuns?: number;
         };
 
         if (msg.type === 'ball' && typeof msg.seq === 'number' && msg.data) {
           const payload = msg.data as Omit<BallData, 'seq'>;
           useAppStore.getState().appendLiveBall({ ...payload, seq: msg.seq });
-          if (
-            payload.wicket &&
-            typeof window !== 'undefined' &&
-            'Notification' in window &&
-            Notification.permission === 'granted' &&
-            localStorage.getItem('krikbuzz_wicket_notify') === '1'
-          ) {
+          if (payload.wicket) {
             const m = useAppStore.getState().match;
             const scoreStr = m ? `${m.currentScore}/${m.currentWickets}` : '';
-            try {
-              new Notification('Krikbuzz Live • Wicket!', {
-                body: `Wicket! ${payload.batsman} out${scoreStr ? ` — ${scoreStr}` : ''}`,
-                icon: '/icons/icon-192.png',
-              });
-            } catch {
-              // Ignore in-app notification fallback errors
-            }
+            useAppStore.getState().pushNotification({
+              category: 'wickets',
+              title: 'Wicket!',
+              body: `Wicket! ${payload.batsman} out${scoreStr ? ` — ${scoreStr}` : ''}`,
+              matchId: this.matchId,
+              route: '/live',
+            });
           }
         } else if (msg.type === 'commentary' && typeof msg.seq === 'number' && msg.data) {
           const { commentary } = msg.data as { commentary: string };
@@ -97,8 +96,49 @@ class MatchWsClient {
             announcementBanner: msg.announcementBanner,
             maintenanceBanner: msg.maintenanceBanner,
           });
+          if (msg.type === 'announcement' && msg.announcementBanner) {
+            useAppStore.getState().pushNotification({
+              category: 'announcements',
+              title: 'Admin Announcement',
+              body: msg.announcementBanner,
+              route: '/',
+            });
+          }
+        } else if (msg.type === 'match_alert' && msg.message) {
+          const titleMap: Record<string, string> = {
+            match_start: 'Match Starting',
+            toss_result: 'Toss Result',
+            innings_break: 'Innings Break',
+            match_result: 'Match Result',
+          };
+          useAppStore.getState().pushNotification({
+            category: 'matchAlerts',
+            title: titleMap[msg.subType || ''] || 'Match Update',
+            body: msg.message,
+            matchId: msg.matchId,
+            route: '/live',
+          });
+        } else if (msg.type === 'prediction_scored') {
+          const currentUser = useAppStore.getState().user;
+          if (currentUser && msg.userId === currentUser._id) {
+            useAppStore.getState().pushNotification({
+              category: 'predictionResults',
+              title: `Prediction Scored: +${msg.points ?? 0} pts`,
+              body: `Over ${(msg.over ?? 0) + 1} finished (${msg.actualRuns ?? 0} runs).`,
+              matchId: msg.matchId,
+              route: '/predictions',
+            });
+          }
         } else if (msg.type === 'wicket_alert') {
-          useAppStore.getState().addToast('info', msg.message || 'Wicket alert!');
+          const text = msg.message || 'Wicket alert!';
+          useAppStore.getState().addToast('info', text);
+          useAppStore.getState().pushNotification({
+            category: 'wickets',
+            title: 'Wicket Alert!',
+            body: text,
+            matchId: msg.matchId,
+            route: '/live',
+          });
         } else if (msg.type === 'match_reset') {
           useAppStore.getState().resetMatchCycle();
         }

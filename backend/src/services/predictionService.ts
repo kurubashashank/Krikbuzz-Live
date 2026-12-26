@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
 import { IPrediction, Prediction, PredictionBucket } from '../models/Prediction';
+import { wsManager } from './wsManager';
 import { ConflictError, NotFoundError, ValidationError } from '../utils/errors';
 
 const BUCKET_ORDER: PredictionBucket[] = ['0-5', '6-10', '11+'];
@@ -109,7 +110,18 @@ export async function scoreCompletedOver(
       },
       { new: true }
     );
-    if (updated) scoredCount++;
+    if (updated) {
+      scoredCount++;
+      wsManager.broadcastGlobal({
+        type: 'prediction_scored',
+        userId: pred.userId.toString(),
+        matchId,
+        innings,
+        over,
+        points,
+        actualRuns,
+      });
+    }
   }
 
   return scoredCount;
