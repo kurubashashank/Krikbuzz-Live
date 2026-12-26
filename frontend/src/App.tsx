@@ -23,6 +23,7 @@ import { SeriesPage } from './pages/SeriesPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { PlayersPage } from './pages/PlayersPage';
 import { PlayerDetailPage } from './pages/PlayerDetailPage';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -110,7 +111,7 @@ const MatchStreamBootstrap: React.FC = () => {
     void bootstrap();
     const poll = window.setInterval(() => {
       void loadMatches();
-    }, 12000);
+    }, 3000);
 
     return () => {
       active = false;
@@ -144,6 +145,7 @@ export const App: React.FC = () => {
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/matches/:matchId" element={<MatchDetailPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Layout>
       </BrowserRouter>

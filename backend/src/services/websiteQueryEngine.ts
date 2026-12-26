@@ -137,7 +137,7 @@ export const DATA_SOURCE_REGISTRY = {
   },
 
   teamStandings: () => cachedRead('standings', getFormatStandingsData),
-  seriesFixtures: () => cachedRead('series', getSeriesCatalogData),
+  seriesFixtures: () => getSeriesCatalogData(),
   leaderboard: (targetMatchId: string) => getMatchLeaderboard(targetMatchId),
 
   userPredictions: async (userId: string, targetMatchId?: string) => {
@@ -287,10 +287,10 @@ function formatLiveMatchLine(
     m.innings === 2 && m.innings1Summary
       ? ` (${m.innings1Summary.teamName}: ${m.innings1Summary.score}/${m.innings1Summary.wickets})`
       : '';
-  return `${idx + 1}. ${battingTeam} vs ${bowlingTeam} [${m.matchId}] – ${m.format} (${statusLabel}) – ${m.currentScore}/${m.currentWickets} (${overs}/${m.totalOvers} ov, RR ${rr}, Inn ${m.innings}${targetPart})${inn1Part} • ${m.venue}`;
+  return `${idx + 1}. ${battingTeam} vs ${bowlingTeam} – ${m.format} (${statusLabel}) – ${m.currentScore}/${m.currentWickets} (${overs}/${m.totalOvers} ov, RR ${rr}, Inn ${m.innings}${targetPart})${inn1Part} • ${m.venue}`;
 }
 
-async function resolveTargetMatchFromContext(
+export async function resolveTargetMatchFromContext(
   defaultMatchId: string,
   question: string,
   previousQuestion?: string,
@@ -431,7 +431,7 @@ export class WebsiteQueryEngine {
         const rr = calculateRunRate(top.currentScore, top.legalBalls);
         return {
           handled: true,
-          answer: `${top.title} [${top.matchId}] has the highest current run rate at ${rr} (${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} ov).`,
+          answer: `${top.title} has the highest current run rate at ${rr} (${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} ov).`,
           source: 'liveMatches',
         };
       }
@@ -440,7 +440,7 @@ export class WebsiteQueryEngine {
         const top = sorted[0];
         return {
           handled: true,
-          answer: `${top.title} [${top.matchId}] has the most wickets fallen in the current innings with ${top.currentWickets} wickets (${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} ov).`,
+          answer: `${top.title} has the most wickets fallen in the current innings with ${top.currentWickets} wickets (${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} ov).`,
           source: 'liveMatches',
         };
       }
@@ -448,7 +448,7 @@ export class WebsiteQueryEngine {
       const top = sorted[0];
       return {
         handled: true,
-        answer: `${top.title} [${top.matchId}] has the highest current score with ${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} overs (${top.format}).`,
+        answer: `${top.title} has the highest current score with ${top.currentScore}/${top.currentWickets} in ${formatOvers(top.legalBalls)} overs (${top.format}).`,
         source: 'liveMatches',
       };
     }

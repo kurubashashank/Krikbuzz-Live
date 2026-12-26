@@ -91,11 +91,17 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
           totalPoints: { $sum: '$points' },
           totalPredictions: { $sum: 1 },
           correctPredictions: { $sum: { $cond: [{ $eq: ['$points', 10] }, 1, 0] } },
+          pendingPredictions: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
         },
       },
     ]);
 
-    const summary = stats[0] || { totalPoints: 0, totalPredictions: 0, correctPredictions: 0 };
+    const summary = stats[0] || {
+      totalPoints: 0,
+      totalPredictions: 0,
+      correctPredictions: 0,
+      pendingPredictions: 0,
+    };
 
     res.status(200).json({
       user,
@@ -103,6 +109,7 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
         totalPoints: summary.totalPoints,
         totalPredictions: summary.totalPredictions,
         correctPredictions: summary.correctPredictions,
+        pendingPredictions: summary.pendingPredictions,
       },
     });
   } catch (err) {

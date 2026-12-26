@@ -5,6 +5,7 @@ import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { AuthUser } from '../types';
 import { Logo } from '../components/Logo';
+import { DemoLoginButton } from '../components/DemoLoginButton';
 
 interface AuthResponse {
   token: string;
@@ -147,6 +148,10 @@ export const AuthPage: React.FC = () => {
               : 'Join Krikbuzz Live'}
           </button>
         </form>
+
+        <div className="pt-2 border-t border-white/10">
+          <DemoLoginButton onSuccess={() => navigate('/')} />
+        </div>
       </div>
     </div>
   );

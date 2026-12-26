@@ -5,6 +5,7 @@ import { MessageSquare, Send, ShieldAlert } from 'lucide-react';
 import { apiRequest, ApiError } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { MatchSwitcher } from '../components/MatchSwitcher';
+import { DemoLoginButton } from '../components/DemoLoginButton';
 import { ChatMessageData } from '../types';
 
 export const FanChatPage: React.FC = () => {
@@ -131,14 +132,17 @@ export const FanChatPage: React.FC = () => {
         {/* Composer */}
         <div className="border-t border-white/10 p-3 sm:p-4">
           {!user ? (
-            <div className="flex items-center justify-between gap-3 text-xs sm:text-sm text-slate-400">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-slate-400">
               <span>Sign in to join the live fan chat.</span>
-              <Link
-                to="/auth"
-                className="rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold px-4 py-2 transition"
-              >
-                Sign In
-              </Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <DemoLoginButton compact />
+                <Link
+                  to="/auth"
+                  className="rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold px-4 py-2 transition"
+                >
+                  Sign In
+                </Link>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex items-center gap-2">

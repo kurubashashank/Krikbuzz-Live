@@ -2,11 +2,12 @@ import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
 import { callLLM } from './aiService';
-import { formatOvers } from './cricketEngine';
+import { calculateRequiredRunRate, calculateRunRate, formatOvers } from './cricketEngine';
 import { computeMatchAwardsAndStats } from './matchAwardsService';
 import { getAllPlayerProfiles, StatsFormat } from './playerStatsService';
 import {
   DATA_SOURCE_REGISTRY,
+  resolveTargetMatchFromContext,
   websiteQueryEngine,
   WebsiteQueryInput,
   WebsiteQueryResult,
@@ -110,6 +111,106 @@ export class UniversalKrikbuzzAI {
     const { question, matchId, previousQuestion, previousAnswer } = input;
     const rawLower = question.toLowerCase().trim();
     const understanding = this.understandQuestion(question);
+
+    // 0. Live Match Prediction / Win Probability / Final Score Projection (runs BEFORE player matching)
+    const isMatchPredictionQuery =
+      /\b(who will win|who wins|win probability|chances|favourite|favorite|predict\b|prediction\b|final score|projected score)\b/i.test(
+        rawLower
+      ) &&
+      !/\b(my predictions?|last prediction|how do(?:es)? predictions? work|most predictions)\b/i.test(
+        rawLower
+      );
+
+    if (isMatchPredictionQuery) {
+      const resolved = await resolveTargetMatchFromContext(
+        matchId,
+        question,
+        previousQuestion,
+        previousAnswer
+      );
+      const m = await Match.findOne({ matchId: resolved.matchId }).maxTimeMS(5000).lean();
+      if (!m) {
+        return {
+          handled: true,
+          answer: 'Match state is currently unavailable to make a live prediction.',
+          source: 'livePrediction',
+        };
+      }
+
+      const batTeam = m.teams[m.battingTeamIndex]?.name || m.teams[0]?.name || 'Batting Team';
+      const bowlTeam = m.teams[m.bowlingTeamIndex]?.name || m.teams[1]?.name || 'Bowling Team';
+      const oversStr = formatOvers(m.legalBalls);
+      const oversDone = m.legalBalls / 6;
+      const oversLeft = Math.max(0, Number((m.totalOvers - oversDone).toFixed(1)));
+      const crr = calculateRunRate(m.currentScore, m.legalBalls);
+      const wicketsInHand = Math.max(0, 10 - m.currentWickets);
+
+      if (m.status === 'completed' && m.resultText) {
+        return {
+          handled: true,
+          answer: `${m.title} is already completed: ${m.resultText}.`,
+          source: 'livePrediction',
+        };
+      }
+
+      if (m.innings === 2 && m.target) {
+        const runsNeeded = Math.max(0, m.target - m.currentScore);
+        const rrr = calculateRequiredRunRate(m.target, m.currentScore, m.legalBalls, m.totalOvers);
+        const rrrNum = rrr ?? 0;
+
+        let favourite = 'a balanced contest';
+        let reason = '';
+        if (runsNeeded === 0) {
+          favourite = `${batTeam} have reached the target`;
+          reason = `${batTeam} are ${m.currentScore}/${m.currentWickets} (${oversStr} ov) chasing ${m.target}.`;
+        } else if (wicketsInHand === 0 || (oversLeft <= 0 && runsNeeded > 0)) {
+          favourite = `${bowlTeam} are strongly favoured`;
+          reason = `${batTeam} still need ${runsNeeded} runs with no resources left.`;
+        } else if (wicketsInHand >= 5 && rrrNum <= (crr || 6) + 1.5) {
+          favourite = `${batTeam} are favoured`;
+          reason = `they need ${runsNeeded} off ${oversLeft} overs (RRR ${rrrNum} vs CRR ${crr}) with ${wicketsInHand} wickets in hand.`;
+        } else if (wicketsInHand <= 3 || rrrNum > 11.5 || rrrNum > (crr || 6) + 3) {
+          favourite = `${bowlTeam} hold the advantage`;
+          reason = `${batTeam} need ${runsNeeded} off ${oversLeft} overs at a steep RRR of ${rrrNum} (CRR ${crr}) with only ${wicketsInHand} wickets left.`;
+        } else {
+          favourite = `${batTeam} hold a slight edge`;
+          reason = `they need ${runsNeeded} off ${oversLeft} overs (RRR ${rrrNum}, CRR ${crr}) with ${wicketsInHand} wickets in hand.`;
+        }
+
+        return {
+          handled: true,
+          answer: `In ${m.title} (${m.format}), ${favourite} — ${batTeam} are ${m.currentScore}/${m.currentWickets} (${oversStr}/${m.totalOvers} ov) chasing ${m.target}; ${reason}`,
+          source: 'livePrediction',
+        };
+      }
+
+      // Innings 1 projection & win edge
+      const effectiveRate = crr > 0 ? crr : m.format === 'T20' ? 8.0 : m.format === 'ODI' ? 5.8 : 3.5;
+      const wicketFactor = Math.max(0.72, 1 - m.currentWickets * 0.035);
+      const projected = Math.round(m.currentScore + effectiveRate * oversLeft * wicketFactor);
+
+      if (/\b(final score|projected score)\b/i.test(rawLower)) {
+        return {
+          handled: true,
+          answer: `Projected final score for ${batTeam} (${m.title}) is ~${projected} runs, based on ${m.currentScore}/${m.currentWickets} in ${oversStr}/${m.totalOvers} overs (CRR ${crr}, ${oversLeft} overs left, ${wicketsInHand} wickets in hand).`,
+          source: 'livePrediction',
+        };
+      }
+
+      const par = m.format === 'T20' ? 170 : m.format === 'ODI' ? 285 : 320;
+      const edge =
+        projected >= par + 15 && wicketsInHand >= 5
+          ? `${batTeam} hold the upper hand, projecting ~${projected} runs`
+          : m.currentWickets >= 5 && projected < par - 15
+          ? `${bowlTeam} hold the advantage after taking ${m.currentWickets} wickets (projecting ~${projected})`
+          : `it is evenly poised with ${batTeam} projecting ~${projected} runs`;
+
+      return {
+        handled: true,
+        answer: `In ${m.title} (${m.format}, Inn ${m.innings}), ${edge} from ${m.currentScore}/${m.currentWickets} in ${oversStr}/${m.totalOvers} overs (CRR ${crr}, ${wicketsInHand} wickets in hand).`,
+        source: 'livePrediction',
+      };
+    }
 
     // 1. Platform Feature Explanations (verified against actual Krikbuzz Live rules)
     if (understanding.isPlatformHelp) {
@@ -408,6 +509,16 @@ export class UniversalKrikbuzzAI {
     matchId: string,
     question: string
   ): Promise<string | null> {
+    const qLower = question.toLowerCase();
+    const hasCricketDomainSignal =
+      /\b(cricket|match|matches|score|runs?|wickets?|overs?|bowler|batter|batsman|innings|pitch|stadium|t20|odi|test|ipl|wpl|lbw|dls|powerplay|maiden|super over|follow[- ]on|wide|no[- ]ball|bye|leg[- ]bye|yorker|bouncer|crease|stumps|umpire|squad|series|points table|standings|leaderboard|prediction|chat|krikbuzz)\b/i.test(
+        qLower
+      );
+
+    if (!hasCricketDomainSignal) {
+      return "I'm Krikbuzz AI, a cricket assistant. I can only answer questions about cricket matches, players, stats, predictions, and cricket rules.";
+    }
+
     const [liveMatches, upcoming, completed] = await Promise.all([
       DATA_SOURCE_REGISTRY.liveMatches({}),
       DATA_SOURCE_REGISTRY.fixtures({ category: 'upcoming', limit: 5 }),
@@ -417,7 +528,6 @@ export class UniversalKrikbuzzAI {
     const contextSummary = {
       activeMatchId: matchId,
       liveMatches: liveMatches.map((m) => ({
-        matchId: m.matchId,
         title: m.title,
         format: m.format,
         score: `${m.currentScore}/${m.currentWickets}`,
@@ -428,7 +538,7 @@ export class UniversalKrikbuzzAI {
     };
 
     const ans = await callLLM(
-      `You are Krikbuzz AI. Answer the user's question concisely using ONLY general cricket knowledge or the verified Krikbuzz Live context JSON below. If the user asks for specific match/player stats that are not in the JSON, reply exactly: "I don't have enough match data to answer that question accurately." Never invent scores or player stats. No greetings or filler.`,
+      `You are Krikbuzz AI, strictly a cricket assistant. If the question is not about cricket or Krikbuzz Live, reply politely: "I'm Krikbuzz AI, a cricket assistant. I can only answer questions about cricket matches, players, stats, predictions, and cricket rules." Otherwise answer concisely using ONLY general cricket knowledge or the verified Krikbuzz Live context JSON below. Never invent scores or player stats. Never output internal IDs like [demo]. No greetings or filler.`,
       `Verified Context:\n${JSON.stringify(contextSummary)}\n\nQuestion: ${question}`,
       180
     );

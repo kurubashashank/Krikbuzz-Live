@@ -61,6 +61,7 @@ export const HomePage: React.FC = () => {
     queryFn: () =>
       apiRequest<{ leaderboard: LeaderboardEntry[] }>(`/api/matches/${activeMatchId}/leaderboard`),
     refetchInterval: 10000,
+    placeholderData: (prev) => prev,
   });
 
   const { data: historyData } = useQuery({
@@ -180,7 +181,9 @@ export const HomePage: React.FC = () => {
                     </span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {group.items.map((m, idx) => {
+                    {group.items.map((rawMatch, idx) => {
+                      const m =
+                        match && rawMatch.matchId === match.matchId ? match : rawMatch;
                       const bat = m.teams[m.battingTeamIndex];
                       const bowl = m.teams[m.bowlingTeamIndex];
                       const fmt = m.format || 'T20';

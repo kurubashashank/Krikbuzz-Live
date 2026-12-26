@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { clearChatRateLimits } from '../src/controllers/chatController';
 import { User } from '../src/models/User';
-import { ensureDemoMatch } from '../src/services/matchSeed';
+import { ensureDemoFan, ensureDemoMatch } from '../src/services/matchSeed';
 import { simulatorService } from '../src/services/simulatorService';
 
 const app = createApp();
@@ -258,5 +258,40 @@ describe('Krikbuzz Live REST API', () => {
     expect(refusedRes.body.answer).toBe(
       "I don't have enough match data to answer that question accurately."
     );
+  });
+
+  it('seeds demo fan account idempotently, allows predictions and chat, and denies admin actions', async () => {
+    await ensureDemoFan();
+    await ensureDemoFan();
+
+    const demoUsers = await User.find({ email: 'demo@krikbuzz.live' });
+    expect(demoUsers).toHaveLength(1);
+    expect(demoUsers[0].role).toBe('fan');
+
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email: 'demo@krikbuzz.live',
+      password: 'demo1234',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.user.role).toBe('fan');
+    const demoToken = loginRes.body.token as string;
+
+    const predRes = await request(app)
+      .post('/api/matches/demo/predictions')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ innings: 1, over: 1, bucket: '6-10' });
+    expect(predRes.status).toBe(201);
+
+    const chatRes = await request(app)
+      .post('/api/matches/demo/chat')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ text: 'Great bowling!' });
+    expect(chatRes.status).toBe(201);
+
+    const simRes = await request(app)
+      .post('/api/matches/demo/simulate')
+      .set('Authorization', `Bearer ${demoToken}`)
+      .send({ action: 'tick' });
+    expect(simRes.status).toBe(403);
   });
 });

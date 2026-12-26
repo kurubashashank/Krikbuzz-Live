@@ -67,6 +67,64 @@ class SimulatorService {
       if (!match) return null;
       if (match.simulatorPaused && !forcedDelivery) return null;
 
+      // Enforce format over limits (T20 must never exceed 20 overs / 120 legal balls)
+      const effectiveMaxOvers = match.format === 'T20' ? 20 : match.totalOvers;
+      if (match.totalOvers !== effectiveMaxOvers) {
+        match.totalOvers = effectiveMaxOvers;
+      }
+      const preMaxBalls = effectiveMaxOvers * 6;
+      const preMaxInnings = match.maxInnings || 2;
+      if (
+        match.status === 'live' &&
+        (match.legalBalls >= preMaxBalls ||
+          match.currentWickets >= 10 ||
+          (match.innings >= preMaxInnings &&
+            match.target !== null &&
+            match.target > 0 &&
+            match.currentScore >= match.target))
+      ) {
+        if (match.legalBalls > preMaxBalls) {
+          match.legalBalls = preMaxBalls;
+          match.currentOver = effectiveMaxOvers;
+        }
+        if (match.innings < preMaxInnings) {
+          const batTeam = match.teams[match.battingTeamIndex];
+          if (match.innings === preMaxInnings - 1) {
+            match.target = match.currentScore + 1;
+          }
+          if (match.innings === 1) {
+            match.innings1Summary = {
+              teamName: batTeam.name,
+              shortName: batTeam.shortName,
+              score: match.currentScore,
+              wickets: match.currentWickets,
+              overs: formatOvers(match.legalBalls),
+              legalBalls: match.legalBalls,
+              extras: { ...match.extras },
+              batsmanStats: match.batsmanStats.map((b) => ({ ...b })),
+              bowlerStats: match.bowlerStats.map((b) => ({ ...b })),
+              fallOfWickets: match.fallOfWickets.map((f) => ({ ...f })),
+            };
+          }
+          match.status = 'innings_break';
+        } else {
+          const target = match.target ?? 0;
+          if (target > 0 && match.currentScore >= target) {
+            const chasingTeam = match.teams[match.battingTeamIndex];
+            match.resultText = `${chasingTeam.name} won by ${10 - match.currentWickets} wicket(s)`;
+          } else if (target > 0 && match.currentScore === target - 1) {
+            match.resultText = 'Match Tied';
+          } else if (target > 0) {
+            const defendingTeam = match.teams[match.bowlingTeamIndex];
+            match.resultText = `${defendingTeam.name} won by ${target - 1 - match.currentScore} run(s)`;
+          }
+          match.status = 'completed';
+        }
+        await match.save();
+        wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+        return null;
+      }
+
       // Handle match completed -> start a fresh cycle automatically preserving format & teams
       if (match.status === 'completed') {
         const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1, {
@@ -358,7 +416,9 @@ class SimulatorService {
             matchId: `${matchId}-cycle-${match.cycleNumber}`,
             title: `${match.title} (Cycle #${match.cycleNumber})`,
             category: 'completed',
-            venue: 'M. Chinnaswamy Stadium, Bengaluru',
+            format: match.format,
+            matchCategory: match.matchCategory,
+            venue: match.venue || 'M. Chinnaswamy Stadium, Bengaluru',
             team1: {
               ...t1Roster,
               score: match.innings1Summary

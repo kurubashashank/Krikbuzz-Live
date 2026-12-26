@@ -84,13 +84,26 @@ const STOP_WORDS = new Set([
   'who', 'are', 'was', 'were', 'runs', 'run', 'balls', 'ball', 'faced', 'strike',
   'rate', 'sr', 'average', 'avg', 'fours', 'four', '4s', 'sixes', 'six', '6s',
   'wickets', 'wicket', 'wkts', 'economy', 'econ', 'overs', 'over', 'bowled',
-  'maidens', 'maiden', 'dot', 'percentage', 'match', 'this', 'current', 'innings',
+  'maidens', 'maiden', 'dot', 'percentage', 'match', 'matches', 'this', 'current', 'innings',
   'today', 'live', 't20', 'odi', 'test', 'ipl', 'all', 'formats', 'format',
   'compare', 'and', 'with', 'or', 'his', 'he', 'him', 'her', 'she', 'their',
   'tell', 'me', 'about', 'stats', 'score', 'scored', 'hit', 'taken', 'took',
   'player', 'players', 'batter', 'batsman', 'bowler', 'best', 'highest', 'most',
   'top', 'last', 'year', 'career', 'overall', 'india', 'chennai', 'mumbai',
   'bengaluru', 'bangalore', 'australia', 'england', 'rajasthan', 'kolkata', 'delhi',
+  'will', 'would', 'may', 'might', 'can', 'could', 'shall', 'should', 'do', 'does',
+  'win', 'wins', 'won', 'winning', 'lose', 'lost', 'predict', 'prediction', 'chances',
+  'chance', 'favourite', 'favorite', 'why', 'give', 'short', 'based', 'on', 'final',
+  'required', 'needed', 'target', 'projected', 'capital', 'country', 'city', 'france',
+  'paris', 'world', 'cup', 'good', 'bad', 'better', 'new', 'old', 'big', 'small',
+  'high', 'low', 'long', 'next', 'prev', 'previous', 'first', 'second', 'third',
+  'fourth', 'one', 'two', 'three', 'four', 'five', 'seven', 'eight', 'nine', 'ten',
+  'more', 'less', 'than', 'from', 'into', 'onto', 'without', 'between', 'among',
+  'explain', 'show', 'list', 'ask', 'super', 'kings', 'royals', 'indians', 'capitals',
+  'knights', 'sunrisers', 'challengers', 'women', 'tigers', 'lions', 'sparks',
+  'hyderabad', 'punjab', 'gujarat', 'lucknow', 'south', 'africa', 'karnataka', 'maharashtra',
+  'team', 'teams', 'game', 'games', 'series', 'points', 'table', 'standings', 'leaderboard',
+  'awards', 'award', 'chat', 'fans', 'fan', 'work', 'works', 'rule', 'rules', 'vs',
 ]);
 
 /**
@@ -144,15 +157,16 @@ export function resolvePlayersInQuestion(
     }
   }
 
-  // 3. Single-token matching (first name or surname, exact or edit-distance <= 1)
+  // 3. Single-token matching (exact non-stopword first name or surname, >= 4 chars)
+  //    Never run fuzzy edit-distance on single words so common words never match unrelated players.
   if (qTokens.length > 0) {
     const tokenHits = new Set<string>();
     for (const qt of qTokens) {
-      if (qt.length < 3) continue;
+      if (qt.length < 4) continue;
       for (const name of uniqueCandidates) {
         const parts = normalizeName(name).split(' ');
         for (const part of parts) {
-          if (part === qt || (qt.length >= 4 && damerauLevenshtein(qt, part) <= 1)) {
+          if (part === qt) {
             tokenHits.add(name);
           }
         }

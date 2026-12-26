@@ -5,6 +5,7 @@ import { Lock, CheckCircle2, Target, Clock } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useAppStore } from '../store/useAppStore';
 import { MatchSwitcher } from '../components/MatchSwitcher';
+import { DemoLoginButton } from '../components/DemoLoginButton';
 import { PredictionBucket, PredictionData } from '../types';
 
 const BUCKETS: Array<{ value: PredictionBucket; label: string; desc: string }> = [
@@ -52,6 +53,7 @@ export const PredictionsPage: React.FC = () => {
       setSelectedBucket(null);
       void queryClient.invalidateQueries({ queryKey: ['predictions', activeMatchId] });
       void queryClient.invalidateQueries({ queryKey: ['leaderboard', activeMatchId] });
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
     onError: (err) => {
       addToast('error', err instanceof Error ? err.message : 'Failed to submit prediction');
@@ -79,12 +81,15 @@ export const PredictionsPage: React.FC = () => {
             Create a free fan account to predict runs for upcoming overs and climb the live
             leaderboard.
           </p>
-          <Link
-            to="/auth"
-            className="inline-flex items-center justify-center rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm px-5 py-2.5 transition"
-          >
-            Sign In / Sign Up
-          </Link>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <Link
+              to="/auth"
+              className="inline-flex items-center justify-center rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-sm px-5 py-2.5 transition"
+            >
+              Sign In / Sign Up
+            </Link>
+            <DemoLoginButton compact />
+          </div>
         </div>
       ) : (
         <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-5">

@@ -2,7 +2,13 @@ import http from 'http';
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';
-import { ensureDefaultAdmin, ensureDemoMatch } from './services/matchSeed';
+import {
+  ensureDefaultAdmin,
+  ensureDemoChatMessages,
+  ensureDemoFan,
+  ensureDemoMatch,
+  ensureDemoPredictions,
+} from './services/matchSeed';
 import { simulatorService } from './services/simulatorService';
 import { wsManager } from './services/wsManager';
 import { logger } from './utils/logger';
@@ -10,7 +16,10 @@ import { logger } from './utils/logger';
 async function bootstrap(): Promise<void> {
   await connectDatabase();
   await ensureDefaultAdmin();
+  await ensureDemoFan();
   await ensureDemoMatch();
+  await ensureDemoChatMessages();
+  await ensureDemoPredictions();
 
   const app = createApp();
   const server = http.createServer(app);

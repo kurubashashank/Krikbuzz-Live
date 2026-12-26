@@ -17,6 +17,7 @@ interface MeResponse {
     totalPoints: number;
     totalPredictions: number;
     correctPredictions: number;
+    pendingPredictions?: number;
   };
 }
 
@@ -30,6 +31,7 @@ export const ProfilePage: React.FC = () => {
     queryKey: ['auth', 'me', user?._id],
     queryFn: () => apiRequest<MeResponse>('/api/auth/me'),
     enabled: Boolean(user),
+    refetchOnMount: 'always',
   });
 
   if (!user) {
@@ -96,8 +98,15 @@ export const ProfilePage: React.FC = () => {
             <Target className="h-4 w-4 text-sky-400" />
             Predictions
           </div>
-          <div className="mt-2 text-3xl font-extrabold font-mono text-white">
-            {data?.stats.totalPredictions ?? 0}
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-3xl font-extrabold font-mono text-white">
+              {data?.stats.totalPredictions ?? 0}
+            </span>
+            {(data?.stats.pendingPredictions ?? 0) > 0 && (
+              <span className="text-xs font-semibold text-amber-400">
+                ({data?.stats.pendingPredictions} pending)
+              </span>
+            )}
           </div>
         </div>
 

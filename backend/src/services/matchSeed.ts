@@ -1,8 +1,10 @@
 import bcrypt from 'bcryptjs';
 import { env } from '../config/env';
+import { ChatMessage } from '../models/ChatMessage';
 import { IMatch, ITeamInfo, Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
-import { User } from '../models/User';
+import { Prediction } from '../models/Prediction';
+import { IUser, User } from '../models/User';
 import { logger } from '../utils/logger';
 import { FRANCHISE_ROSTERS } from './teamRosters';
 
@@ -697,7 +699,133 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     if (cfg.matchId === 'demo') demoMatch = m;
   }
 
+  // Normalize any existing T20 match so it never exceeds 20 overs (120 legal balls)
+  await Match.updateMany(
+    { format: 'T20', totalOvers: { $ne: 20 } },
+    { $set: { totalOvers: 20 } }
+  );
+  await Match.updateMany(
+    { format: 'T20', legalBalls: { $gt: 120 } },
+    { $set: { legalBalls: 120, currentOver: 20 } }
+  );
+
   return demoMatch!;
+}
+
+const EVALUATOR_SEED_FANS = [
+  { name: 'Aarav Sharma', email: 'aarav.fan@krikbuzz.live', points: 10, actualRuns: 8, bucket: '6-10' as const },
+  { name: 'Priya Nair', email: 'priya.fan@krikbuzz.live', points: 10, actualRuns: 14, bucket: '11+' as const },
+  { name: 'Rohan Kulkarni', email: 'rohan.fan@krikbuzz.live', points: 3, actualRuns: 8, bucket: '0-5' as const },
+  { name: 'Meera Iyer', email: 'meera.fan@krikbuzz.live', points: 3, actualRuns: 4, bucket: '6-10' as const },
+  { name: 'Vikram Singh', email: 'vikram.fan@krikbuzz.live', points: 0, actualRuns: 14, bucket: '0-5' as const },
+  { name: 'Ananya Rao', email: 'ananya.fan@krikbuzz.live', points: 0, actualRuns: 4, bucket: '11+' as const },
+];
+
+async function ensureSeedFanUsers(): Promise<IUser[]> {
+  const users: IUser[] = [];
+  const defaultHash = await bcrypt.hash('SeedFan123!', 10);
+
+  for (const fan of EVALUATOR_SEED_FANS) {
+    let user = await User.findOne({ email: fan.email });
+    if (!user) {
+      try {
+        user = await User.create({
+          name: fan.name,
+          email: fan.email,
+          passwordHash: defaultHash,
+          role: 'fan',
+        });
+      } catch (err: unknown) {
+        if (typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000) {
+          user = await User.findOne({ email: fan.email });
+        } else {
+          throw err;
+        }
+      }
+    }
+    if (user) users.push(user);
+  }
+  return users;
+}
+
+export async function ensureDemoChatMessages(): Promise<void> {
+  const seedFans = await ensureSeedFanUsers();
+  if (seedFans.length === 0) return;
+
+  const sampleMessages = [
+    'What a start in the powerplay! Clean striking right from over one.',
+    'Bowlers need to hit a hard length here — anything full is flying to the ropes.',
+    'Great atmosphere in the stadium tonight! Who takes the next wicket?',
+    'That timing through the covers was pure class.',
+    'Run rate is climbing fast — big death overs coming up!',
+    'Locked in 6-10 runs for the next over, feeling confident about this pick.',
+  ];
+
+  const liveMatches = await Match.find({}, { matchId: 1 }).lean();
+  const targetMatchIds = liveMatches.length > 0 ? liveMatches.map((m) => m.matchId) : ['demo'];
+
+  for (const matchId of targetMatchIds) {
+    const existingCount = await ChatMessage.countDocuments({ matchId });
+    if (existingCount >= 5) continue;
+
+    const needed = sampleMessages.slice(0, Math.max(0, 6 - existingCount));
+    const now = Date.now();
+    const docs = needed.map((text, idx) => {
+      const fan = seedFans[idx % seedFans.length];
+      return {
+        userId: fan._id,
+        userName: fan.name,
+        matchId,
+        text,
+        timestamp: new Date(now - (needed.length - idx) * 45_000),
+      };
+    });
+    if (docs.length > 0) {
+      await ChatMessage.insertMany(docs);
+      logger.info('Seeded fan chat messages', { matchId, count: docs.length });
+    }
+  }
+}
+
+export async function ensureDemoPredictions(): Promise<void> {
+  const seedFans = await ensureSeedFanUsers();
+  if (seedFans.length === 0) return;
+
+  const liveMatches = await Match.find({}, { matchId: 1 }).lean();
+  const targetMatchIds = liveMatches.length > 0 ? liveMatches.map((m) => m.matchId) : ['demo'];
+
+  for (const matchId of targetMatchIds) {
+    for (let i = 0; i < 4; i++) {
+      const fan = seedFans[i];
+      const spec = EVALUATOR_SEED_FANS[i];
+      if (!fan || !spec) continue;
+      const alreadyExists = await Prediction.exists({
+        userId: fan._id,
+        matchId,
+        innings: 1,
+        over: 0,
+      });
+      if (alreadyExists) continue;
+      try {
+        await Prediction.create({
+          userId: fan._id,
+          matchId,
+          innings: 1,
+          over: 0,
+          bucket: spec.bucket,
+          actualRuns: spec.actualRuns,
+          points: spec.points,
+          status: 'scored',
+        });
+      } catch (err: unknown) {
+        if (typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000) {
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+  logger.info('Ensured scored predictions for leaderboard', { matches: targetMatchIds.length });
 }
 
 export async function ensureDefaultAdmin(): Promise<void> {
@@ -717,4 +845,32 @@ export async function ensureDefaultAdmin(): Promise<void> {
     role: 'admin',
   });
   logger.info('Seeded default admin user', { email: env.ADMIN_EMAIL });
+}
+
+export async function ensureDemoFan(): Promise<void> {
+  const email = 'demo@krikbuzz.live';
+  const existing = await User.findOne({ email });
+  if (existing) {
+    if (existing.role !== 'fan') {
+      existing.role = 'fan';
+      await existing.save();
+    }
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash('demo1234', 10);
+  try {
+    await User.create({
+      name: 'Demo Fan',
+      email,
+      passwordHash,
+      role: 'fan',
+    });
+    logger.info('Seeded demo fan user', { email });
+  } catch (err: unknown) {
+    if (typeof err === 'object' && err !== null && (err as { code?: number }).code === 11000) {
+      return;
+    }
+    throw err;
+  }
 }

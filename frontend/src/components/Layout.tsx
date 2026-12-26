@@ -107,6 +107,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 {match.currentScore}/{match.currentWickets} ({formatOversDisplay(match.legalBalls)})
               </Link>
             )}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 border border-white/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-electric-400 animate-pulse" />
+              Simulated live demo
+            </span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">

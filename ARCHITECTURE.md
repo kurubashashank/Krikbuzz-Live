@@ -120,7 +120,7 @@ sequenceDiagram
 
 - Never blocks the live scoreboard or WebSocket `ball` broadcast.
 - Ball is initially saved and broadcast with a deterministic factual line.
-- `enrichBallCommentary` runs asynchronously via Groq (`llama-3.1-8b-instant`) with 4.5s timeout, 1 retry, Gemini fallback, and an in-memory cache.
+- `enrichBallCommentary` runs asynchronously via Groq (`openai/gpt-oss-20b`, configurable via `GROQ_MODEL`) with 4.5s timeout, 1 retry, Gemini (`gemini-2.0-flash`, configurable via `GEMINI_MODEL`) fallback, and an in-memory cache.
 - Once resolved, updates `Ball.commentary` in MongoDB and broadcasts `{ type: 'commentary', seq, data: { commentary } }`.
 
 ---

@@ -1,8 +1,24 @@
 # Krikbuzz Live
 
+**Live Demo:** https://krikbuzz-live-navy-nine.vercel.app  
+**GitHub:** https://github.com/kurubashashank/Krikbuzz-Live
+
 **Every Ball. Every Moment. Every Fan.**
 
 Krikbuzz Live is a production-quality, real-time cricket match centre featuring an autonomous ball-by-ball simulator, native WebSocket live streaming with race-free reconnection replay, over-by-over fan predictions, an AI-moderated fan chat, and a zero-hallucination AI match assistant.
+
+---
+
+## Screenshots
+
+### Home & Live Stadium Match Centre
+![Homepage Live Match Centre](./docs/screenshots/homepage-live-match.png)
+
+### Over-by-Over Fan Predictions
+![Over-by-Over Predictions](./docs/screenshots/predictions.png)
+
+### Ask Match AI Assistant
+![Ask Match AI Chat](./docs/screenshots/ask-ai-chat.png)
 
 ---
 
@@ -44,8 +60,8 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for full Mermaid diagrams, database sch
 
 ```bash
 # 1. Clone repository
-git clone <your-repo-url>
-cd "Krikbuzz Live"
+git clone https://github.com/kurubashashank/Krikbuzz-Live.git
+cd Krikbuzz-Live
 
 # 2. Install backend dependencies
 cd backend
@@ -70,7 +86,9 @@ Copy `.env.example` to `backend/.env` (and `frontend/.env` for local Vite overri
 | `ADMIN_EMAIL` | Default seeded admin email | `admin@krikbuzz.live` |
 | `ADMIN_PASSWORD` | Default seeded admin password | Strong password |
 | `GROQ_API_KEY` | Groq API key (backend only) | `gsk_...` |
+| `GROQ_MODEL` | Primary Groq LLM model | `openai/gpt-oss-20b` |
 | `GEMINI_API_KEY` | Optional Gemini fallback key | `AIza...` |
+| `GEMINI_MODEL` | Fallback Gemini LLM model | `gemini-2.0-flash` |
 | `CORS_ORIGIN` | Allowed frontend origin(s) | `http://localhost:5173` |
 | `SIMULATOR_INTERVAL_MS` | Delivery interval in ms | `3000` |
 | `VITE_API_URL` | Frontend REST API base URL | `http://localhost:4000` |
@@ -162,7 +180,15 @@ Latest verified test run: **25 / 25 tests passed** across 5 test suites (`websit
 
 ---
 
-## 14. Demo Account Instructions
+## 14. Demo Account Instructions & Demo Login for Evaluators
+
+### Demo Login for Evaluators
+- **One-Click Demo Fan Login:** Click **"Try Demo Login"** on `/auth`, `/predictions`, or `/chat` to sign in immediately with the pre-seeded fan account (no typing required):
+  - **Email:** `demo@krikbuzz.live`
+  - **Password:** `demo1234`
+  - **Role:** `fan` (can lock over predictions and post in fan chat; no admin simulator access).
+- **Fan Account (Manual Signup):** Register a new fan account directly on `/auth` (or via `POST /api/auth/signup`) with any name, email, and password.
+- **Admin Account (Simulator Controls):** Seeded automatically at backend startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (default seed email: `admin@krikbuzz.live`; set your evaluator password via `ADMIN_PASSWORD` in `.env` or `AdminPassword123!` in `npm run dev:local` in-memory mode).
 
 - **Fan Account:** Sign up directly on `/auth` or via `POST /api/auth/signup`.
 - **Admin Account:** Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables and seeded automatically at backend startup.
@@ -186,5 +212,5 @@ Latest verified test run: **25 / 25 tests passed** across 5 test suites (`websit
 
 ## 17. AI Tools & Usage Log
 
-- **Runtime AI:** Groq (`llama-3.1-8b-instant`) primary with Gemini (`gemini-2.0-flash`) fallback for asynchronous ball commentary, chat moderation, and grounded match Q&A phrasing.
+- **Runtime AI:** Groq (`openai/gpt-oss-20b`, via `GROQ_MODEL`) primary with Gemini (`gemini-2.0-flash`, via `GEMINI_MODEL`) fallback for asynchronous ball commentary, chat moderation, and grounded match Q&A phrasing.
 - **Development Assistance:** AI-assisted engineering used for scaffolding, TypeScript type definitions, test suite authoring, and documentation, with all business logic, cricket rules, and security boundaries verified via automated tests.

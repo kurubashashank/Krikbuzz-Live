@@ -62,9 +62,11 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
       .send({ question: 'What are the live matches today?' });
 
     expect(res.status).toBe(200);
-    expect(res.body.answer).toContain('[demo]');
-    expect(res.body.answer).toContain('[odi-live-1]');
-    expect(res.body.answer).toContain('[test-live-1]');
+    expect(res.body.answer).not.toContain('[demo]');
+    expect(res.body.answer).not.toContain('[odi-live-1]');
+    expect(res.body.answer).not.toContain('[test-live-1]');
+    expect(res.body.answer).toContain('India Royals vs Australia Titans');
+    expect(res.body.answer).toContain('England Lions vs South Africa Proteas');
     expect(res.body.answer).toContain('3 live matches');
     expect(res.body.answer).toContain('146/2');
     expect(res.body.answer).toContain('254/8');
@@ -75,7 +77,8 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
       .post('/api/matches/demo/ask')
       .send({ question: 'Are there any live ODI matches?' });
     expect(odiRes.status).toBe(200);
-    expect(odiRes.body.answer).toContain('[odi-live-1]');
+    expect(odiRes.body.answer).toContain('India Royals vs Australia Titans');
+    expect(odiRes.body.answer).not.toContain('[odi-live-1]');
     expect(odiRes.body.answer).not.toContain('[demo]');
     expect(odiRes.body.answer).toContain('1 live match.');
 
@@ -84,7 +87,8 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
       .post('/api/matches/demo/ask')
       .send({ question: "Show today's live Test matches" });
     expect(testRes.status).toBe(200);
-    expect(testRes.body.answer).toContain('[test-live-1]');
+    expect(testRes.body.answer).toContain('England Lions vs South Africa Proteas');
+    expect(testRes.body.answer).not.toContain('[test-live-1]');
     expect(testRes.body.answer).toContain('1 live match.');
 
     // Empty category filter: Women (none seeded)
@@ -103,7 +107,8 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
         previousAnswer: res.body.answer,
       });
     expect(followHigh.status).toBe(200);
-    expect(followHigh.body.answer).toContain('[test-live-1]');
+    expect(followHigh.body.answer).toContain('England Lions vs South Africa Proteas');
+    expect(followHigh.body.answer).not.toContain('[test-live-1]');
     expect(followHigh.body.answer).toContain('312/5');
   });
 
@@ -172,22 +177,25 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
       .post('/api/matches/demo/ask')
       .send({ question: 'What matches are coming up today?', timezoneOffsetMinutes: -330 });
     expect(todayUpc.status).toBe(200);
-    expect(todayUpc.body.answer).toContain('upcoming-today-1');
-    expect(todayUpc.body.answer).not.toContain('upcoming-tomorrow-1');
+    expect(todayUpc.body.answer).toContain('Chennai Challengers vs Delhi Dynamos');
+    expect(todayUpc.body.answer).not.toContain('India Royals vs Australia Titans');
+    expect(todayUpc.body.answer).not.toContain('[upcoming-');
 
     const tmrwUpc = await request(app)
       .post('/api/matches/demo/ask')
       .send({ question: "Show tomorrow's fixtures", timezoneOffsetMinutes: -330 });
     expect(tmrwUpc.status).toBe(200);
-    expect(tmrwUpc.body.answer).toContain('upcoming-tomorrow-1');
-    expect(tmrwUpc.body.answer).not.toContain('upcoming-today-1');
+    expect(tmrwUpc.body.answer).toContain('India Royals vs Australia Titans');
+    expect(tmrwUpc.body.answer).not.toContain('Chennai Challengers vs Delhi Dynamos');
+    expect(tmrwUpc.body.answer).not.toContain('[upcoming-');
 
     const latestTwo = await request(app)
       .post('/api/matches/demo/ask')
       .send({ question: 'Show the latest 2 completed matches' });
     expect(latestTwo.status).toBe(200);
-    expect(latestTwo.body.answer).toContain('completed-hist-1');
-    expect(latestTwo.body.answer).toContain('completed-hist-2');
+    expect(latestTwo.body.answer).toContain('Mumbai Mavericks vs Bengaluru Blasters');
+    expect(latestTwo.body.answer).toContain('England Lions vs South Africa Proteas');
+    expect(latestTwo.body.answer).not.toContain('[completed-');
     expect(latestTwo.body.answer).toContain('2 matches');
   });
 
@@ -488,5 +496,60 @@ describe('WebsiteQueryEngine – Complete Website-Wide AI Intelligence', () => {
       .send({ question: 'Which team has won the most matches in the available records?' });
     expect(mostWins.status).toBe(200);
     expect(mostWins.body.answer).toContain('wins');
+  });
+
+  it('answers win predictions from live match state without matching "will" to players, and refuses non-cricket questions', async () => {
+    await Match.create([
+      {
+        ...buildFreshMatchState('demo', 0, 1),
+        title: 'Bengaluru Blasters vs Mumbai Mavericks',
+        format: 'T20',
+        currentScore: 152,
+        currentWickets: 3,
+        legalBalls: 96,
+        totalOvers: 20,
+        status: 'live',
+      },
+      {
+        ...buildFreshMatchState('t20-live-2', 0, 1),
+        title: 'Chennai Super Kings vs Rajasthan Royals',
+        format: 'T20',
+        innings: 2,
+        target: 185,
+        currentScore: 142,
+        currentWickets: 3,
+        legalBalls: 90,
+        totalOvers: 20,
+        status: 'live',
+        teams: [
+          { name: 'Chennai Super Kings', shortName: 'CSK', color: '#FACC15', players: ['Ruturaj Gaikwad'] },
+          { name: 'Rajasthan Royals', shortName: 'RR', color: '#EC4899', players: ['Sanju Samson'] },
+        ],
+      },
+    ]);
+
+    const winRes = await request(app)
+      .post('/api/matches/demo/ask')
+      .send({
+        question: 'Who will win the Chennai vs Rajasthan match and why? Give a short prediction based on the current score.',
+      });
+    expect(winRes.status).toBe(200);
+    expect(winRes.body.answer).not.toMatch(/Which player do you mean|Will Jacks|Shubman Gill|Shubham Gill/i);
+    expect(winRes.body.answer).not.toMatch(/\[demo\]|\[t20-live-2\]/i);
+    expect(winRes.body.answer).toMatch(/142\/3|185|favoured|edge|chasing/i);
+
+    const projRes = await request(app)
+      .post('/api/matches/demo/ask')
+      .send({ question: 'Predict the final score' });
+    expect(projRes.status).toBe(200);
+    expect(projRes.body.answer).not.toContain('[demo]');
+    expect(projRes.body.answer).toMatch(/Projected|152\/3|runs/i);
+
+    const offTopicRes = await request(app)
+      .post('/api/matches/demo/ask')
+      .send({ question: 'What is the capital of France?' });
+    expect(offTopicRes.status).toBe(200);
+    expect(offTopicRes.body.answer).toMatch(/cricket assistant|only answer questions about cricket/i);
+    expect(offTopicRes.body.answer).not.toMatch(/Paris/i);
   });
 });

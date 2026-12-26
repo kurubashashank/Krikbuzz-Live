@@ -223,8 +223,27 @@ function extractSpecificPlayerAnswer(
   return null;
 }
 
+function sanitizeAnswerText(text: string): string {
+  return text
+    .replace(
+      /\s*\[(?:demo|t20-live-\d+|odi-live-\d+|test-live-\d+|women-live-\d+|domestic-live-\d+|completed-[a-z0-9-]+|upcoming-[a-z0-9-]+|sim-\d+)\]/gi,
+      ''
+    )
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 export async function askMatch(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   try {
+    const originalJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      if (body && typeof body === 'object' && 'answer' in body && typeof (body as { answer?: unknown }).answer === 'string') {
+        const typedBody = body as { answer: string };
+        return originalJson({ ...typedBody, answer: sanitizeAnswerText(typedBody.answer) });
+      }
+      return originalJson(body);
+    }) as Response['json'];
+
     const matchId = String(req.params.id);
     const activeMatch = await Match.findOne({ matchId }).lean();
     if (!activeMatch) {
