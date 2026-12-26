@@ -7,6 +7,9 @@ import {
   Trophy,
   MessageSquare,
   LogIn,
+  Shield,
+  Megaphone,
+  AlertTriangle,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
@@ -26,6 +29,8 @@ const NAV_ITEMS = [
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const user = useAppStore((s) => s.user);
   const match = useAppStore((s) => s.match);
+  const announcementBanner = useAppStore((s) => s.announcementBanner);
+  const maintenanceBanner = useAppStore((s) => s.maintenanceBanner);
   const location = useLocation();
 
   const batTeam = match?.teams[match.battingTeamIndex];
@@ -74,6 +79,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <span>{label}</span>
             </NavLink>
           ))}
+          {user?.role === 'admin' && (
+            <NavLink
+              to="/admin"
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  isActive
+                    ? 'bg-electric-500/15 text-electric-400 border border-electric-500/30 shadow-sm'
+                    : 'text-amber-300/80 hover:text-amber-200 hover:bg-white/5 border border-transparent'
+                }`
+              }
+            >
+              <Shield className="h-4 w-4 shrink-0" />
+              <span>Admin CMS</span>
+            </NavLink>
+          )}
         </nav>
 
         {!user && (
@@ -133,7 +153,26 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
         {/* Main Content */}
         <main className="flex-1 pb-20 lg:pb-8 min-w-0">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 sm:py-7">{children}</div>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-5 sm:py-7 space-y-4">
+            {maintenanceBanner && (
+              <div className="rounded-xl bg-amber-500/15 border border-amber-500/30 px-4 py-2.5 flex items-center gap-2 text-xs text-amber-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                <span>{maintenanceBanner}</span>
+              </div>
+            )}
+            {announcementBanner && (
+              <div className="rounded-xl bg-sky-500/15 border border-sky-500/30 px-4 py-2.5 flex items-center gap-2 text-xs text-sky-200">
+                <Megaphone className="h-4 w-4 shrink-0 text-sky-400" />
+                <span>{announcementBanner}</span>
+              </div>
+            )}
+            {match?.statusBanner && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-4 py-2 text-xs font-semibold text-rose-200">
+                {match.title}: {match.statusBanner}
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 

@@ -23,6 +23,7 @@ import { SeriesPage } from './pages/SeriesPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
 import { PlayersPage } from './pages/PlayersPage';
 import { PlayerDetailPage } from './pages/PlayerDetailPage';
+import { AdminPage } from './pages/AdminPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const queryClient = new QueryClient({
@@ -88,12 +89,16 @@ const MatchStreamBootstrap: React.FC = () => {
 
     async function bootstrap() {
       try {
-        const [matchesRes, ballsRes] = await Promise.all([
+        const [matchesRes, ballsRes, cfgRes] = await Promise.all([
           apiRequest<{ matches: MatchData[] }>('/api/matches'),
           apiRequest<{ balls: BallData[] }>(`/api/matches/${activeMatchId}/balls?since=0`),
+          apiRequest<{ announcementBanner?: string; maintenanceBanner?: string }>('/api/matches/config').catch(
+            () => ({})
+          ),
         ]);
         if (!active) return;
 
+        useAppStore.getState().setBanners(cfgRes);
         setAllMatches(matchesRes.matches);
         const current =
           matchesRes.matches.find((m) => m.matchId === activeMatchId) || matchesRes.matches[0];
@@ -144,6 +149,7 @@ export const App: React.FC = () => {
             <Route path="/ask" element={<AskMatchPage />} />
             <Route path="/auth" element={<AuthPage />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/admin" element={<AdminPage />} />
             <Route path="/matches/:matchId" element={<MatchDetailPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>

@@ -19,11 +19,16 @@ interface AppState {
   wsStatus: WsStatus;
   chatMessages: ChatMessageData[];
   toasts: ToastItem[];
+  announcementBanner: string;
+  maintenanceBanner: string;
 
   setAuth: (token: string, user: AuthUser) => void;
   logout: () => void;
   setActiveMatchId: (matchId: string) => void;
   setAllMatches: (matches: MatchData[]) => void;
+  upsertMatch: (match: MatchData) => void;
+  removeMatch: (matchId: string) => void;
+  setBanners: (banners: { announcementBanner?: string; maintenanceBanner?: string }) => void;
   setMatch: (match: MatchData) => void;
   setBallsInitial: (balls: BallData[]) => void;
   appendLiveBall: (ball: BallData) => void;
@@ -66,6 +71,44 @@ export const useAppStore = create<AppState>((set, get) => ({
   wsStatus: 'disconnected',
   chatMessages: [],
   toasts: [],
+  announcementBanner: '',
+  maintenanceBanner: '',
+
+  setBanners: (banners) =>
+    set((state) => ({
+      announcementBanner:
+        banners.announcementBanner !== undefined
+          ? banners.announcementBanner
+          : state.announcementBanner,
+      maintenanceBanner:
+        banners.maintenanceBanner !== undefined
+          ? banners.maintenanceBanner
+          : state.maintenanceBanner,
+    })),
+
+  upsertMatch: (match) =>
+    set((state) => {
+      const exists = state.allMatches.some((m) => m.matchId === match.matchId);
+      const nextAll = exists
+        ? state.allMatches.map((m) => (m.matchId === match.matchId ? { ...m, ...match } : m))
+        : [...state.allMatches, match];
+      return {
+        allMatches: nextAll,
+        match: state.match?.matchId === match.matchId ? { ...state.match, ...match } : state.match,
+      };
+    }),
+
+  removeMatch: (matchId) =>
+    set((state) => {
+      const nextAll = state.allMatches.filter((m) => m.matchId !== matchId);
+      const fallback = nextAll[0] || null;
+      const isCurrent = state.activeMatchId === matchId;
+      return {
+        allMatches: nextAll,
+        activeMatchId: isCurrent ? fallback?.matchId || 'demo' : state.activeMatchId,
+        match: isCurrent ? fallback : state.match,
+      };
+    }),
 
   setActiveMatchId: (matchId) => {
     const { activeMatchId, allMatches } = get();
@@ -167,6 +210,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (state.chatMessages.some((m) => m._id === msg._id)) return state;
       return { chatMessages: [...state.chatMessages, msg].slice(-100) };
     });
+  },
+
+  removeChatMessage: (messageId: string) => {
+    set((state) => ({
+      chatMessages: state.chatMessages.filter((m) => m._id !== messageId),
+    }));
   },
 
   addToast: (type, message) => {

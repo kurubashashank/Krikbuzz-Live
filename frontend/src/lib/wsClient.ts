@@ -46,6 +46,11 @@ class MatchWsClient {
           type: string;
           seq?: number;
           data?: unknown;
+          messageId?: string;
+          matchId?: string;
+          announcementBanner?: string;
+          maintenanceBanner?: string;
+          message?: string;
         };
 
         if (msg.type === 'ball' && typeof msg.seq === 'number' && msg.data) {
@@ -58,6 +63,24 @@ class MatchWsClient {
           useAppStore.getState().setMatch(msg.data as MatchData);
         } else if (msg.type === 'chat' && msg.data) {
           useAppStore.getState().appendChatMessage(msg.data as ChatMessageData);
+        } else if (msg.type === 'chat_deleted' && typeof msg.messageId === 'string') {
+          const mid = msg.messageId;
+          useAppStore.setState((s) => ({
+            chatMessages: s.chatMessages.filter((c) => c._id !== mid),
+          }));
+        } else if (msg.type === 'chat_cleared') {
+          useAppStore.getState().setChatHistory([]);
+        } else if (msg.type === 'match_created' && msg.data) {
+          useAppStore.getState().upsertMatch(msg.data as MatchData);
+        } else if (msg.type === 'match_deleted' && typeof msg.matchId === 'string') {
+          useAppStore.getState().removeMatch(msg.matchId);
+        } else if (msg.type === 'announcement' || msg.type === 'settings_updated') {
+          useAppStore.getState().setBanners({
+            announcementBanner: msg.announcementBanner,
+            maintenanceBanner: msg.maintenanceBanner,
+          });
+        } else if (msg.type === 'wicket_alert') {
+          useAppStore.getState().addToast('info', msg.message || 'Wicket alert!');
         } else if (msg.type === 'match_reset') {
           useAppStore.getState().resetMatchCycle();
         }
