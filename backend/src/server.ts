@@ -28,7 +28,7 @@ async function bootstrap(): Promise<void> {
 
   server.listen(env.PORT, () => {
     logger.info(`Krikbuzz Live backend listening on port ${env.PORT}`);
-    if (env.SIMULATOR_AUTO_START) {
+    if (env.SIMULATOR_AUTO_START && env.SIMULATOR_ENABLED) {
       simulatorService.start();
     }
   });

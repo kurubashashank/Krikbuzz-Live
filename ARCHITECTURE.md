@@ -144,14 +144,22 @@ sequenceDiagram
 
 ---
 
-## 13. Scaling Considerations (50 to 100,000 Concurrent Fans)
+## 13. Scaling Considerations (Single-Instance & Optional Redis Pub/Sub)
 
-- **Current Single-Instance:** Supports 50+ simultaneous WebSocket clients easily in-memory via `wsManager.rooms`.
-- **Scaling to 100,000 Concurrent Fans:**
-  1. **Horizontal WebSocket Tier + Redis Pub/Sub:** Run multiple stateless Node/WS instances behind a sticky-session load balancer (or edge WS gateway). Publish `ball`, `commentary`, and `chat` events to a Redis Pub/Sub channel (`match:demo`) so every instance fans out to its local sockets.
-  2. **Dedicated Simulator Worker:** Extract `simulatorService` into a single-leader worker (using a Redis distributed lock / MongoDB lease) so multiple API instances do not run duplicate simulators.
-  3. **Read Replicas & Caching:** Cache `/api/matches` and recent `/balls` in Redis (1–2s TTL) and route read queries to MongoDB read replicas.
-  4. **Rate Limiting in Redis:** Move chat rate-limiting timestamps from in-memory `Map` to Redis sorted sets (`ZADD`/`ZREMRANGEBYSCORE`) for cluster-wide enforcement.
+- **Current Single-Instance:** Supports 50+ simultaneous WebSocket clients in-memory via `wsManager.rooms` when `REDIS_URL` is unset.
+- **2-Instance Horizontal Scaling (with `REDIS_URL`):**
+```mermaid
+flowchart LR
+  LB["Load Balancer / Sticky WS"] --> N1["API Instance 1 (SIMULATOR_ENABLED=true)"]
+  LB --> N2["API Instance 2 (SIMULATOR_ENABLED=false)"]
+  N1 <--> R["Redis Pub/Sub (krikbuzz:ws:events)"]
+  N2 <--> R
+  N1 --> M["MongoDB Atlas"]
+  N2 --> M
+```
+  1. Set `REDIS_URL=redis://...` on all API instances so `wsManager` publishes `ball`, `commentary`, `match_update`, `chat`, and `announcement` events across instances.
+  2. Set `SIMULATOR_ENABLED=true` on **only one** leader instance (`SIMULATOR_ENABLED=false` on followers) so deliveries are never duplicated.
+  3. **Production Deployment Note:** The live Render deployment currently runs as a single instance (`REDIS_URL` unset); multi-instance deployment is ready via `REDIS_URL` + `SIMULATOR_ENABLED`.
 
 ---
 

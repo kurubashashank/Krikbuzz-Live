@@ -1,6 +1,9 @@
 import { IncomingMessage, Server as HttpServer } from 'http';
+import crypto from 'crypto';
+import Redis from 'ioredis';
 import { URL } from 'url';
 import WebSocket, { WebSocketServer } from 'ws';
+import { env } from '../config/env';
 import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
 import { logger } from '../utils/logger';
@@ -39,11 +42,19 @@ class WsManager {
   private wss: WebSocketServer | null = null;
   private rooms = new Map<string, Set<ClientState>>();
   private heartbeatInterval: NodeJS.Timeout | null = null;
+  private pubClient: Redis | null = null;
+  private subClient: Redis | null = null;
+  private instanceId = crypto.randomBytes(6).toString('hex');
+  private readonly redisChannel = 'krikbuzz:ws:events';
 
   public init(server: HttpServer): void {
     if (this.wss) return;
 
     this.wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
+
+    if (env.REDIS_URL) {
+      this.initRedisAdapter(env.REDIS_URL);
+    }
 
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       void this.handleConnection(ws, req);
@@ -191,7 +202,63 @@ class WsManager {
     }
   }
 
+  private initRedisAdapter(redisUrl: string): void {
+    try {
+      this.pubClient = new Redis(redisUrl, { maxRetriesPerRequest: 2 });
+      this.subClient = new Redis(redisUrl, { maxRetriesPerRequest: 2 });
+
+      this.subClient.subscribe(this.redisChannel, (err) => {
+        if (err) {
+          logger.warn('Redis subscribe failed; falling back to local WS only', { error: err.message });
+        } else {
+          logger.info('Redis Pub/Sub WebSocket adapter connected');
+        }
+      });
+
+      this.subClient.on('message', (_channel, raw) => {
+        try {
+          const envelope = JSON.parse(raw) as {
+            sourceInstanceId: string;
+            scope: 'ball' | 'event' | 'global';
+            matchId?: string;
+            payload: unknown;
+          };
+          if (envelope.sourceInstanceId === this.instanceId) return;
+          if (envelope.scope === 'ball' && envelope.matchId) {
+            this.deliverBallLocal(envelope.matchId, envelope.payload as WsBallPayload);
+          } else if (envelope.scope === 'event' && envelope.matchId) {
+            this.deliverEventLocal(envelope.matchId, envelope.payload as Record<string, unknown>);
+          } else if (envelope.scope === 'global') {
+            this.deliverGlobalLocal(envelope.payload as Record<string, unknown>);
+          }
+        } catch {
+          // Ignore malformed Redis envelope
+        }
+      });
+    } catch (err) {
+      logger.warn('Failed to initialize Redis adapter; using single-instance mode', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  private publishRedis(scope: 'ball' | 'event' | 'global', payload: unknown, matchId?: string): void {
+    if (!this.pubClient) return;
+    const envelope = JSON.stringify({
+      sourceInstanceId: this.instanceId,
+      scope,
+      matchId,
+      payload,
+    });
+    void this.pubClient.publish(this.redisChannel, envelope).catch(() => undefined);
+  }
+
   public broadcastBall(matchId: string, payload: WsBallPayload): void {
+    this.deliverBallLocal(matchId, payload);
+    this.publishRedis('ball', payload, matchId);
+  }
+
+  private deliverBallLocal(matchId: string, payload: WsBallPayload): void {
     const clients = this.rooms.get(matchId);
     if (!clients || clients.size === 0) return;
 
@@ -211,6 +278,11 @@ class WsManager {
   }
 
   public broadcastEvent(matchId: string, event: Record<string, unknown>): void {
+    this.deliverEventLocal(matchId, event);
+    this.publishRedis('event', event, matchId);
+  }
+
+  private deliverEventLocal(matchId: string, event: Record<string, unknown>): void {
     const clients = this.rooms.get(matchId);
     if (!clients || clients.size === 0) return;
 
@@ -223,6 +295,11 @@ class WsManager {
   }
 
   public broadcastGlobal(event: Record<string, unknown>): void {
+    this.deliverGlobalLocal(event);
+    this.publishRedis('global', event);
+  }
+
+  private deliverGlobalLocal(event: Record<string, unknown>): void {
     const serialized = JSON.stringify(event);
     for (const clients of this.rooms.values()) {
       for (const client of clients) {
@@ -248,6 +325,14 @@ class WsManager {
     if (this.heartbeatInterval) {
       clearInterval(this.heartbeatInterval);
       this.heartbeatInterval = null;
+    }
+    if (this.subClient) {
+      await this.subClient.quit().catch(() => undefined);
+      this.subClient = null;
+    }
+    if (this.pubClient) {
+      await this.pubClient.quit().catch(() => undefined);
+      this.pubClient = null;
     }
     if (this.wss) {
       for (const clients of this.rooms.values()) {

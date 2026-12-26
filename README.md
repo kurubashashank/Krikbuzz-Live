@@ -176,7 +176,7 @@ cd backend
 npm test
 ```
 
-Latest verified test run: **25 / 25 tests passed** across 5 test suites (`websiteQueryEngine.test.ts`: 4, `askIntelligence.test.ts`: 5, `api.test.ts`: 7, `websocket.test.ts`: 2, `cricketEngine.test.ts`: 7), plus clean production builds for both `backend` (`tsc`) and `frontend` (`tsc -b && vite build`).
+Latest verified test run: **34 / 34 tests passed** across 7 test suites (`websiteQueryEngine.test.ts`: 5, `askIntelligence.test.ts`: 5, `api.test.ts`: 9, `admin.test.ts`: 4, `statisticsIntentEngine.test.ts`: 2, `websocket.test.ts`: 2, `cricketEngine.test.ts`: 7), plus clean production builds for both `backend` (`tsc`) and `frontend` (`tsc -b && vite build`).
 
 ---
 
@@ -195,9 +195,33 @@ Latest verified test run: **25 / 25 tests passed** across 5 test suites (`websit
 
 ---
 
-## 15. Deployment Instructions
+## 15. Admin Panel (`/admin`)
 
-- **Backend (Render):** Deploy `backend/` as a Web Service using `render.yaml` (`npm install && npm run build`, start `npm start`). Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GROQ_API_KEY`, `CORS_ORIGIN`.
+The `/admin` Match Centre CMS is strictly protected server-side (`requireAuth` + `requireAdmin`, returning `403` for fans and `401` when signed out):
+- **12 CMS Sections:** Dashboard (live counts, WS clients, simulator status), Matches (search/filter, Add Match, Edit, Soft-Delete + Trash Restore, Duplicate, Pin to Hero; `demo` match is protected from deletion/permanent stop), Live Scoring (force `0/1/2/3/4/6/wicket/wide/no_ball`, undo last ball, manual score/overs edit, DLS target, rain delay banner, swap players), Teams & Players CRUD, Series & Standings overrides, Ball-by-Ball Commentary Editor, Fan Chat Moderation (delete, clear, mute user, blocked words), Predictions & Leaderboard controls, User Management (role toggle, disable/enable with seeded admin/demo protection), Global Fan Announcements & Test Wicket Alerts, Audit Log, and Platform Settings.
+- **How Evaluators Test in 1 Minute:**
+  1. Sign in at `/auth` with `ADMIN_EMAIL` (`admin@krikbuzz.live`) and your configured `ADMIN_PASSWORD`.
+  2. Click **Admin CMS** in the left sidebar (or visit `/admin`).
+  3. Open **Matches** -> click **Add Match**, create a test T20, edit its status banner, verify it appears live for fans, then soft-delete it (and verify clicking delete on `demo` is blocked).
+  4. Open **Live Scoring** -> click **6** or **Wicket** under Force Outcome -> watch `/live` update immediately via WebSocket, then click **Undo Last Ball**.
+
+---
+
+## 16. Bonus / Good-to-Have Features
+
+| Feature | Status | How to Test in 30 Seconds |
+|---|---|---|
+| **G2 AI Innings Summary** | **Live** | Open `/live` or any completed match (`/matches/:matchId`) and click **View innings summary** to see 3 data-grounded highlights (Top Scorer, Best Bowler, Turning Point) via `GET /api/matches/:id/innings-summary`. |
+| **Voice Ask-the-Match** | **Live** | Open the Ask Match AI bubble (or `/ask`), click the **Mic** icon to speak a question (auto-submits), and click **Listen** on any reply to hear it read aloud. Gracefully falls back with a toast if unsupported/denied. |
+| **PWA Offline Scorecard** | **Live** | Installable via `manifest.json` (`192x192` & `512x512` icons, `standalone`) and `sw.js` (versioned cache, network-first match API fallback). Toggle Offline in DevTools and reload to see `"You're offline — showing last known score"`. |
+| **Wicket Push Notifications** | **Live** | Click **Notify me on wickets** in the header or `/live` (permission requested only on click). Uses real Web Push (`POST /api/push/subscribe`) when `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are set, and falls back to in-app `Notification` alerts while the tab is open when VAPID keys are omitted. |
+| **G1 Redis Pub/Sub Scaling** | **Ready** | Set `REDIS_URL` in env and `SIMULATOR_ENABLED=true` on 1 leader instance (`false` on followers). `wsManager.ts` fans out WS events across instances via Redis Pub/Sub; when `REDIS_URL` is unset, single-instance mode runs unchanged. |
+
+---
+
+## 17. Deployment Instructions
+
+- **Backend (Render):** Deploy `backend/` as a Web Service using `render.yaml` (`npm install && npm run build`, start `npm start`). Set `MONGODB_URI`, `JWT_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GROQ_API_KEY`, `CORS_ORIGIN`, plus optional `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `REDIS_URL`, and `SIMULATOR_ENABLED`.
 - **Frontend (Vercel):** Deploy `frontend/` with Vite framework preset (`vercel.json` handles SPA rewrites). Set `VITE_API_URL` and `VITE_WS_URL` (`wss://...`).
 
 ---

@@ -74,3 +74,9 @@ This guide explains the exact implementation in the codebase for a 20-minute tec
 - The current single-instance Node process holds WebSocket rooms, chat rate-limit maps, and the simulator timer in memory.
 - At 100,000 concurrent fans, a single process hits file-descriptor, CPU serialization, and memory limits.
 - Scaling requires: (1) multiple WS gateway instances coordinated via **Redis Pub/Sub**, (2) a single-leader **simulator worker** with a distributed lock, (3) **Redis-backed rate limiting**, and (4) **MongoDB read replicas** with short-TTL caching for `/api/matches` and `/balls`.
+
+### 13. Admin CMS, Bonus Features & Optional Redis Adapter
+- **Admin CMS (`/admin` & `/api/admin/*`):** Protected server-side by `requireAuth` + `requireAdmin`. Every admin mutation (match CRUD, soft-delete/restore, live force-outcome/undo, team/player/series/standings edits, chat moderation, user disable/role changes, announcements, settings) writes to `AdminAuditLog` and broadcasts live updates via `wsManager`. The `demo` match is protected from deletion and permanent stop.
+- **AI Innings Summary (`GET /api/matches/:id/innings-summary`):** Computes Top Scorer, Best Bowler, and Turning Point deterministically from stored `Match`/`Ball` records and formats a concise summary with Groq/Gemini + deterministic fallback.
+- **Voice Ask & PWA & Wicket Push:** `voice.ts` wraps Web Speech API STT/TTS; `manifest.json` + `sw.js` cache the app shell and last known match/scorecard for offline reloads; `pushService.ts` sends Web Push notifications on wickets when VAPID keys are configured (with in-app `Notification` fallback when omitted).
+- **Optional Redis Adapter (`REDIS_URL` + `SIMULATOR_ENABLED`):** Implemented in `wsManager.ts` using `ioredis` pub/sub when `REDIS_URL` is provided, leaving single-instance mode untouched when unset.
