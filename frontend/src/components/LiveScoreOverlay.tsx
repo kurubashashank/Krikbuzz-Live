@@ -74,23 +74,23 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
 
   return (
     <div className="relative flex flex-col items-center">
-      {/* Physical LED Grandstand Cabinet (Compact) */}
+      {/* Physical LED Grandstand Screen (Compact Slightly-Wide Stadium Board) */}
       <button
         type="button"
         onClick={() => navigate('/live')}
         aria-label="Open Live Match Scorecard"
-        className="group relative w-[206px] sm:w-[252px] rounded-sm bg-[#050914] border-2 border-slate-700/90 p-1 text-left cursor-pointer transition-transform duration-200 hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-white/70"
+        className="group relative w-[152px] h-[104px] sm:w-[176px] sm:h-[118px] rounded-[2px] bg-[#080f1e]/90 border border-slate-500/55 p-[2px] text-left cursor-pointer transition-transform duration-200 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-white/70 flex"
         style={{
-          boxShadow: `0 16px 32px rgba(0,0,0,0.85), 0 0 34px ${
-            flashKind === 'wicket' ? '#ef444460' : `${primaryColor}38`
+          boxShadow: `0 10px 24px rgba(0,0,0,0.75), 0 0 24px ${
+            flashKind === 'wicket' ? '#ef444455' : `${primaryColor}30`
           }`,
         }}
       >
         {/* Metallic inner LED screen */}
         <div
-          className="relative overflow-hidden bg-[#060b19] px-2.5 py-2 sm:px-3.5 sm:py-2.5 border border-white/10"
+          className="relative flex-1 flex flex-col justify-center gap-1.5 overflow-hidden bg-[#0a1224]/90 px-2 py-1.5 sm:px-2.5 sm:py-2 border border-white/10"
           style={{
-            backgroundImage: `radial-gradient(${primaryColor}14 0%, transparent 70%), linear-gradient(180deg, rgba(15,23,42,0.55) 0%, rgba(3,7,18,0.95) 100%)`,
+            backgroundImage: `radial-gradient(${primaryColor}1a 0%, transparent 72%), linear-gradient(180deg, rgba(20,32,58,0.45) 0%, rgba(6,11,24,0.92) 100%)`,
           }}
         >
           {/* Realistic LED Dot-Matrix Pixel Texture */}
@@ -105,29 +105,27 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
           />
 
           {/* Top LED Status Row */}
-          <div className="relative flex items-center justify-between gap-2 text-[8px] sm:text-[9px] font-mono font-bold uppercase tracking-wider">
+          <div className="relative flex items-center justify-between gap-1 text-[7px] sm:text-[8px] font-mono font-bold uppercase tracking-wider">
             <span className="inline-flex items-center gap-1 text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="h-1 w-1 rounded-full bg-emerald-400 animate-pulse" />
               {match?.status === 'live' ? 'LIVE' : match?.status?.toUpperCase() || 'LIVE'}
               <span className="text-slate-500">•</span>
-              <span className="text-slate-300">
-                INN {match?.innings || 1} • {match?.format || 'T20'}
-              </span>
+              <span className="text-slate-300">{match?.format || 'T20'}</span>
             </span>
             <span className="text-slate-400">CRR {crr}</span>
           </div>
 
           {/* Main LED Match, Score & Live Ball Indicator Beside Score */}
-          <div ref={scoreRef} className="relative mt-1 flex items-center justify-between gap-2">
+          <div ref={scoreRef} className="relative flex items-center justify-between gap-1.5">
             <div className="min-w-0">
-              <div className="text-[10px] sm:text-[11px] font-extrabold tracking-widest uppercase text-slate-200">
+              <div className="text-[9px] sm:text-[10px] font-extrabold tracking-wider uppercase text-slate-200">
                 <span style={{ color: primaryColor }}>{batTeam?.shortName || 'BAT'}</span>
-                <span className="text-slate-500 mx-1">VS</span>
+                <span className="text-slate-500 mx-0.5">VS</span>
                 <span style={{ color: secondaryColor }}>{bowlTeam?.shortName || 'BOWL'}</span>
               </div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
+              <div className="mt-0.5 flex items-baseline gap-1">
                 <span
-                  className={`text-xl sm:text-2xl font-black font-mono tracking-tight transition-colors duration-300 ${
+                  className={`text-base sm:text-lg font-black font-mono tracking-tight transition-colors duration-300 ${
                     flashKind === 'wicket'
                       ? 'text-red-400'
                       : flashKind === 'boundary'
@@ -137,7 +135,7 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
                 >
                   {match ? `${match.currentScore}/${match.currentWickets}` : '—/—'}
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-mono font-semibold text-slate-300">
+                <span className="text-[8px] sm:text-[9px] font-mono font-semibold text-slate-300">
                   {overs} OV
                 </span>
               </div>
@@ -147,10 +145,10 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
             {latestBall && (
               <span
                 aria-label={`Latest ball ${getBallLabel(latestBall)}`}
-                className={`font-mono font-black text-xl sm:text-2xl tracking-tight shrink-0 ${getBallTextClass(
+                className={`font-mono font-black text-base sm:text-lg tracking-tight shrink-0 ${getBallTextClass(
                   latestBall
                 )}`}
-                style={{ textShadow: '0 0 12px currentColor' }}
+                style={{ textShadow: '0 0 10px currentColor' }}
               >
                 {getBallLabel(latestBall)}
               </span>
@@ -160,15 +158,15 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
       </button>
 
       {/* Physical Grandstand Steel Mounting Struts anchoring the LED board to the stand */}
-      <div aria-hidden="true" className="flex items-start justify-between w-[124px] sm:w-[154px] pointer-events-none">
-        <div className="h-2.5 sm:h-3 w-2 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
-        <div className="h-2.5 sm:h-3 w-2 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
+      <div aria-hidden="true" className="flex items-start justify-between w-[86px] sm:w-[98px] pointer-events-none">
+        <div className="h-2 sm:h-2.5 w-1.5 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
+        <div className="h-2 sm:h-2.5 w-1.5 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
       </div>
 
       {/* Subtle LED Light Spill Casting Downward Onto the Ground */}
       <div
         aria-hidden="true"
-        className="pointer-events-none -mt-1 h-12 sm:h-16 w-[220px] sm:w-[270px] blur-xl opacity-45"
+        className="pointer-events-none -mt-1 h-10 sm:h-14 w-[148px] sm:w-[176px] blur-xl opacity-45"
         style={{
           background: `radial-gradient(ellipse at 50% 0%, ${
             flashKind === 'wicket' ? '#ef444488' : `${primaryColor}70`

@@ -304,8 +304,15 @@ export class StatisticsIntentEngine {
         `• Combined Career Wickets Leader: ${allMw ? `${allMw.name} (${allMw.teamShortName}) — ${allMw.value}` : 'Unavailable'}\n` +
         `• Highest Individual Score Across Formats: ${allHs ? `${allHs.name} (${allHs.teamShortName}) — ${allHs.value}` : 'Unavailable'}`;
 
-      const chips = [t20.highestScore[0], odi.mostRuns[0], test.mostWickets[0], allMr]
-        .filter((x): x is LeaderItem => Boolean(x))
+      const rawChips = [t20.highestScore[0], odi.mostRuns[0], test.mostWickets[0], allMr]
+        .filter((x): x is LeaderItem => Boolean(x));
+      const seenChipNames = new Set<string>();
+      const chips = rawChips
+        .filter((item) => {
+          if (seenChipNames.has(item.name)) return false;
+          seenChipNames.add(item.name);
+          return true;
+        })
         .slice(0, 4)
         .map((item) => ({
           name: item.name,

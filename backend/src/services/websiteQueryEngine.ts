@@ -410,10 +410,9 @@ export class WebsiteQueryEngine {
     // ------------------------------------------------------------------
     if (
       previousAnswer &&
-      /live match/i.test(previousAnswer) &&
-      /\b(which one|which match|highest score|highest run rate|best run rate|most wickets|lowest score)\b/i.test(
-        rawLower
-      )
+      /^today's live matches/i.test(previousAnswer) &&
+      /\b(which one|which match|which game|among those|of those)\b/i.test(rawLower) &&
+      !/\bwho\b/i.test(rawLower)
     ) {
       const liveMatches = await DATA_SOURCE_REGISTRY.liveMatches({
         format: formatFilter,

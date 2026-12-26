@@ -9,7 +9,6 @@ import {
   LogIn,
 } from 'lucide-react';
 import { Logo } from './Logo';
-import { ConnectionBadge } from './ConnectionBadge';
 import { Avatar } from './Avatar';
 import { AskMatchBubble } from './AskMatchBubble';
 import { getMatchTheme } from '../lib/themeUtils';
@@ -77,12 +76,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 border-t border-white/10 space-y-3">
-          <div className="flex items-center justify-between px-2">
-            <span className="text-xs text-slate-400">Stream</span>
-            <ConnectionBadge />
-          </div>
-          {!user && (
+        {!user && (
+          <div className="mt-auto pt-4 border-t border-white/10">
             <Link
               to="/auth"
               className="flex items-center justify-center gap-2 rounded-xl bg-electric-500 hover:bg-electric-400 text-navy-950 font-bold text-xs py-2.5 transition"
@@ -90,8 +85,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <LogIn className="h-4 w-4" />
               Sign In / Join
             </Link>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
 
       {/* Main Column */}

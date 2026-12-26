@@ -80,8 +80,8 @@ export const AskMatchBubble: React.FC = () => {
     },
   });
 
-  // Do not show floating bubble on the dedicated /ask page
-  if (location.pathname === '/ask') return null;
+  // Do not show floating bubble on dedicated /ask or /chat (prevents overlapping chat Send button on mobile)
+  if (location.pathname === '/ask' || location.pathname === '/chat') return null;
 
   const sendQuestion = (q: string) => {
     const trimmed = q.trim();
@@ -169,9 +169,9 @@ export const AskMatchBubble: React.FC = () => {
                   <div>{m.text}</div>
                   {m.players && m.players.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mt-2">
-                      {m.players.map((pl) => (
+                      {m.players.map((pl, idx) => (
                         <Link
-                          key={pl.name}
+                          key={`${pl.name}-${idx}`}
                           to={`/players/${encodeURIComponent(pl.name)}`}
                           onClick={() => setOpen(false)}
                           className="inline-flex items-center gap-1 rounded-md bg-white/10 hover:bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white transition"
