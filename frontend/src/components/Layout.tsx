@@ -6,12 +6,12 @@ import {
   Target,
   Trophy,
   MessageSquare,
-  Sparkles,
   LogIn,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { ConnectionBadge } from './ConnectionBadge';
 import { Avatar } from './Avatar';
+import { AskMatchBubble } from './AskMatchBubble';
 import { getMatchTheme } from '../lib/themeUtils';
 import { useAppStore } from '../store/useAppStore';
 import { formatOversDisplay } from './ScoreboardCard';
@@ -31,7 +31,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   const batTeam = match?.teams[match.battingTeamIndex];
   const theme = getMatchTheme(match);
-  const isAskActive = location.pathname === '/ask';
   const isProfileActive = location.pathname === '/profile';
 
   return (
@@ -116,22 +115,6 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="lg:hidden">
-              <ConnectionBadge />
-            </div>
-
-            <Link
-              to="/ask"
-              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 sm:px-3 py-1.5 text-xs font-bold border transition ${
-                isAskActive
-                  ? 'bg-electric-500 text-navy-950 border-electric-400 shadow-lg shadow-electric-500/20'
-                  : 'bg-navy-800/90 hover:bg-navy-700 text-slate-100 border-white/10 hover:border-electric-500/40'
-              }`}
-            >
-              <Sparkles className={`h-3.5 w-3.5 ${isAskActive ? 'text-navy-950' : 'text-electric-400'}`} />
-              <span>Ask Match</span>
-            </Link>
-
             <Link
               to={user ? '/profile' : '/auth'}
               className={`inline-flex items-center gap-2 rounded-full p-0.5 sm:pr-3 border transition ${
@@ -173,6 +156,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </NavLink>
         ))}
       </nav>
+
+      {/* Floating WhatsApp / Meta AI-style Ask Match Bubble */}
+      <AskMatchBubble />
     </div>
   );
 };

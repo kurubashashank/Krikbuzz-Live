@@ -19,6 +19,10 @@ import {
   StatsFormat,
 } from '../services/playerStatsService';
 import { FRANCHISE_ROSTERS } from '../services/teamRosters';
+import {
+  isPureEllipticalStatFollowUp,
+  statisticsIntentEngine,
+} from '../services/statisticsIntentEngine';
 import { universalKrikbuzzAI } from '../services/universalKrikbuzzAI';
 import { NotFoundError } from '../utils/errors';
 
@@ -252,16 +256,7 @@ export async function askMatch(req: AuthenticatedRequest, res: Response, next: N
       return;
     }
 
-    const isFollowUp =
-      Boolean(previousQuestion) &&
-      (/^(no|not|what about|how about|and|only)\b/i.test(rawLower) ||
-        /(not in|last year|last yeat|career|all format|in t20|in odi|in test|in ipl|in india|for india|for chennai|for mumbai|for bengaluru|for rajasthan|for kolkata|for delhi)/i.test(
-          rawLower
-        ));
-    const effectiveQuestion = isFollowUp ? `${previousQuestion} ${question}` : question;
-    const lower = effectiveQuestion.toLowerCase();
-
-    // 0. Check if asking for format/team/league record leaders (unless a specific player is named)
+    // 0. Resolve players first (using only question + pronoun context, never overwriting self-contained stat queries)
     const allPlayers = await getAllPlayerProfiles();
     const matchPlayers = Array.from(
       new Set([
@@ -277,6 +272,29 @@ export async function askMatch(req: AuthenticatedRequest, res: Response, next: N
       matchRes.matched.length > 0 || matchRes.ambiguous.length > 0
         ? matchRes
         : resolvePlayersInQuestion(question, allPlayers.map((p) => p.name), contextText);
+
+    // 0b. Strict Statistics Intent Engine (for leaderboards, format records, team totals, and all-format summaries
+    //     when no specific individual player is the subject of the question)
+    const directNamedInQuestion = resolvePlayersInQuestion(
+      question,
+      allPlayers.map((p) => p.name),
+      ''
+    );
+    if (directNamedInQuestion.matched.length === 0 && directNamedInQuestion.ambiguous.length === 0) {
+      const statRes = await statisticsIntentEngine.execute(matchId, question, previousQuestion);
+      if (statRes.handled) {
+        res.status(200).json({
+          answer: statRes.answer,
+          players: statRes.players,
+          showPlayersHub: statRes.showPlayersHub,
+        });
+        return;
+      }
+    }
+
+    const isFollowUp = Boolean(previousQuestion) && isPureEllipticalStatFollowUp(question);
+    const effectiveQuestion = isFollowUp ? `${previousQuestion} ${question}` : question;
+    const lower = effectiveQuestion.toLowerCase();
 
     if (globalRes.ambiguous.length > 1) {
       res.status(200).json({
