@@ -709,6 +709,16 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     { $set: { legalBalls: 120, currentOver: 20 } }
   );
 
+  // Clean up any historical cycle records with impossible scores/format mismatches
+  await MatchHistory.deleteMany({
+    cycleNumber: { $exists: true },
+    $or: [
+      { title: { $regex: /India vs Australia|England vs South Africa|Karnataka vs Maharashtra/i }, format: 'T20' },
+      { format: 'T20', 'team1.score': { $regex: /\(([2-9][1-9]|[3-9]\d)\./ } },
+      { format: 'T20', 'team2.score': { $regex: /\(([2-9][1-9]|[3-9]\d)\./ } },
+    ],
+  });
+
   return demoMatch!;
 }
 
@@ -830,17 +840,36 @@ export async function ensureDemoPredictions(): Promise<void> {
 
 export async function ensureDefaultAdmin(): Promise<void> {
   if (!env.ADMIN_PASSWORD) {
-    logger.warn('ADMIN_PASSWORD not set; skipping default admin seed');
+    logger.warn('SECURITY WARNING: ADMIN_PASSWORD is not set; skipping default admin seed');
     return;
   }
 
-  const existing = await User.findOne({ email: env.ADMIN_EMAIL.toLowerCase() });
-  if (existing) return;
+  if (
+    env.NODE_ENV === 'production' &&
+    ['AdminPassword123!', 'ChangeMeAdmin123!', 'admin123'].includes(env.ADMIN_PASSWORD)
+  ) {
+    logger.warn(
+      'SECURITY WARNING: Default ADMIN_PASSWORD is active in production. Set a strong ADMIN_PASSWORD in Render environment variables.'
+    );
+  }
+
+  const email = env.ADMIN_EMAIL.toLowerCase();
+  const existing = await User.findOne({ email });
+  if (existing) {
+    const matches = await bcrypt.compare(env.ADMIN_PASSWORD, existing.passwordHash);
+    if (!matches || existing.role !== 'admin') {
+      existing.passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10);
+      existing.role = 'admin';
+      await existing.save();
+      logger.info('Synchronized admin password from ADMIN_PASSWORD env', { email });
+    }
+    return;
+  }
 
   const passwordHash = await bcrypt.hash(env.ADMIN_PASSWORD, 10);
   await User.create({
     name: env.ADMIN_NAME,
-    email: env.ADMIN_EMAIL.toLowerCase(),
+    email,
     passwordHash,
     role: 'admin',
   });

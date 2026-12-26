@@ -463,14 +463,17 @@ export const AdminPage: React.FC = () => {
                     <option value="ODI">ODI</option>
                     <option value="TEST">TEST</option>
                   </select>
-                  <label className="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={includeTrash}
-                      onChange={(e) => setIncludeTrash(e.target.checked)}
-                    />
-                    Show Trash
-                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIncludeTrash((v) => !v)}
+                    className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                      includeTrash
+                        ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                        : 'bg-navy-900 border-white/10 text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {includeTrash ? 'Viewing Trash' : 'Trash'}
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -669,19 +672,40 @@ export const AdminPage: React.FC = () => {
                         <Copy className="h-3.5 w-3.5" />
                       </button>
                       {m.isDeleted ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void runAction(async () => {
-                              await apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' });
-                              void refetchMatches();
-                            }, 'Match restored!')
-                          }
-                          className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 p-2 text-xs text-emerald-300"
-                          title="Restore Match"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void runAction(async () => {
+                                await apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' });
+                                void refetchMatches();
+                              }, 'Match restored!')
+                            }
+                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1"
+                            title="Restore Match"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" /> Restore
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDialog({
+                                title: 'Delete Permanently',
+                                message: `Permanently delete "${m.title}" (${m.matchId})? This cannot be undone.`,
+                                onConfirm: async () => {
+                                  await apiRequest(`/api/admin/matches/${m.matchId}/permanent`, {
+                                    method: 'DELETE',
+                                  });
+                                  void refetchMatches();
+                                },
+                              })
+                            }
+                            className="rounded-lg border border-rose-500/30 bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-bold text-rose-300 inline-flex items-center gap-1"
+                            title="Delete Permanently"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Purge
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"
@@ -1112,6 +1136,36 @@ export const AdminPage: React.FC = () => {
                     <span className="text-electric-400 font-mono">{s.seriesScore} • {s.status}</span>
                   </div>
                 ))}
+              </div>
+
+              <div className="glass-card rounded-2xl p-4 space-y-2">
+                <div className="text-sm font-bold text-white">T20 Points Table (Auto-calculated + Overrides)</div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-slate-400">
+                        <th className="pb-2">Team</th>
+                        <th className="pb-2 text-right">P</th>
+                        <th className="pb-2 text-right">W</th>
+                        <th className="pb-2 text-right">L</th>
+                        <th className="pb-2 text-right">Pts</th>
+                        <th className="pb-2 text-right">NRR</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {(seriesData?.standings?.T20 || []).slice(0, 8).map((row) => (
+                        <tr key={row.shortName} className="text-slate-200">
+                          <td className="py-1.5 font-semibold">{row.team}</td>
+                          <td className="py-1.5 text-right font-mono">{row.played}</td>
+                          <td className="py-1.5 text-right font-mono">{row.won}</td>
+                          <td className="py-1.5 text-right font-mono">{row.lost}</td>
+                          <td className="py-1.5 text-right font-mono font-bold text-electric-400">{row.points}</td>
+                          <td className="py-1.5 text-right font-mono text-slate-400">{row.nrr}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

@@ -400,6 +400,27 @@ export async function restoreAdminMatch(
   }
 }
 
+export async function permanentDeleteAdminMatch(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const matchId = String(req.params.id);
+    if (matchId === 'demo') {
+      throw new ValidationError('The permanent live demo match cannot be deleted');
+    }
+    const deleted = await Match.findOneAndDelete({ matchId });
+    if (!deleted) throw new NotFoundError('Match not found');
+    await Ball.deleteMany({ matchId });
+    await recordAudit(req, 'MATCH_PERMANENT_DELETE', 'Match', matchId, `Permanently deleted ${deleted.title}`);
+    wsManager.broadcastGlobal({ type: 'match_deleted', matchId });
+    res.status(200).json({ message: 'Match permanently deleted', matchId });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function duplicateAdminMatch(
   req: AuthenticatedRequest,
   res: Response,

@@ -15,6 +15,7 @@ interface InningsSummaryData {
   score: number;
   wickets: number;
   overs: string;
+  isInningsComplete?: boolean;
   summaryText: string;
   highlights: [InningsHighlight, InningsHighlight, InningsHighlight];
   source: 'ai' | 'deterministic';
@@ -69,7 +70,8 @@ export const InningsSummaryCard: React.FC<{ matchId: string }> = ({ matchId }) =
         <div className="space-y-3 pt-1">
           <div className="rounded-xl bg-navy-900/70 border border-white/10 p-3.5 text-xs sm:text-sm text-slate-200">
             <div className="text-[11px] font-mono uppercase text-electric-400 mb-1">
-              Innings {summary.innings} • {summary.teamName} ({summary.score}/{summary.wickets} in{' '}
+              {summary.isInningsComplete ? 'Innings summary' : 'Innings summary so far'} • Innings{' '}
+              {summary.innings} • {summary.teamName} ({summary.score}/{summary.wickets} in{' '}
               {summary.overs} ov)
             </div>
             <p>{summary.summaryText}</p>

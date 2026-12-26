@@ -11,6 +11,7 @@ import {
   Megaphone,
   AlertTriangle,
   WifiOff,
+  Download,
 } from 'lucide-react';
 import { Logo } from './Logo';
 import { Avatar } from './Avatar';
@@ -38,15 +39,24 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   const [isOffline, setIsOffline] = React.useState(
     () => typeof navigator !== 'undefined' && !navigator.onLine
   );
+  const [installPrompt, setInstallPrompt] = React.useState<{ prompt: () => Promise<void> } | null>(
+    null
+  );
 
   React.useEffect(() => {
     const goOffline = () => setIsOffline(true);
     const goOnline = () => setIsOffline(false);
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as unknown as { prompt: () => Promise<void> });
+    };
     window.addEventListener('offline', goOffline);
     window.addEventListener('online', goOnline);
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
     return () => {
       window.removeEventListener('offline', goOffline);
       window.removeEventListener('online', goOnline);
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
   }, []);
 
@@ -151,6 +161,19 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await installPrompt.prompt();
+                  setInstallPrompt(null);
+                }}
+                className="inline-flex items-center gap-1 rounded-xl bg-electric-500/15 hover:bg-electric-500/25 border border-electric-500/35 px-2.5 py-1 text-xs font-bold text-electric-300 transition"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Install App</span>
+              </button>
+            )}
             <WicketNotifyButton compact />
             <NotificationBell />
             <Link

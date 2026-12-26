@@ -337,7 +337,9 @@ export const LiveMatchPage: React.FC = () => {
           const selectedTeam = match.teams[scorecardTab];
           const isCurrentlyBatting = match.battingTeamIndex === scorecardTab;
           const isInnings1TeamInInnings2 =
-            match.innings === 2 && match.innings1Summary && scorecardTab === 0;
+            match.innings >= 2 &&
+            Boolean(match.innings1Summary) &&
+            match.innings1Summary?.shortName === selectedTeam.shortName;
 
           const batStats = isCurrentlyBatting
             ? match.batsmanStats
@@ -348,9 +350,9 @@ export const LiveMatchPage: React.FC = () => {
           // Bowling stats for selected team (when the OTHER team is batting, selected team is bowling)
           const bowlStats = !isCurrentlyBatting
             ? match.bowlerStats
-            : match.innings === 2 && match.innings1Summary && scorecardTab === 1
-            ? match.innings1Summary?.bowlerStats || []
-            : [];
+            : isInnings1TeamInInnings2
+            ? []
+            : match.innings1Summary?.bowlerStats || [];
 
           const battedNames = new Set(batStats.map((b) => b.name));
           const yetToBat = selectedTeam.players.filter((p) => !battedNames.has(p));

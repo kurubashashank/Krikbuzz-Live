@@ -1,3 +1,4 @@
+import { AdminSeries, StandingsOverride } from '../models/AdminCatalog';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
 import { formatOvers } from './cricketEngine';
@@ -52,29 +53,61 @@ export function buildBaseStandings(): FormatStandingsMap {
       { team: 'India', shortName: 'IND', color: '#38BDF8', matchCategory: 'International', played: 8, won: 6, lost: 1, drawn: 1, points: 76, nrr: '79.17%', form: ['W', 'W', 'D', 'W', 'W'] },
       { team: 'Australia', shortName: 'AUS', color: '#FACC15', matchCategory: 'International', played: 8, won: 5, lost: 2, drawn: 1, points: 64, nrr: '66.67%', form: ['W', 'L', 'W', 'D', 'W'] },
       { team: 'England', shortName: 'ENG', color: '#E2E8F0', matchCategory: 'International', played: 8, won: 4, lost: 3, drawn: 1, points: 52, nrr: '54.17%', form: ['L', 'W', 'W', 'L', 'D'] },
-      { team: 'South Africa', shortName: 'RSA', color: '#CBD5E1', matchCategory: 'International', played: 8, won: 4, lost: 3, drawn: 1, points: 52, nrr: '54.17%', form: ['W', 'L', 'D', 'W', 'L'] },
+      { team: 'South Africa', shortName: 'RSA', color: '#CBD5E1', matchCategory: 'International', played: 8, won: 3, lost: 4, drawn: 1, points: 40, nrr: '41.67%', form: ['W', 'L', 'D', 'L', 'W'] },
       { team: 'Karnataka', shortName: 'KAR', color: '#F97316', matchCategory: 'Domestic', played: 6, won: 3, lost: 1, drawn: 2, points: 44, nrr: '61.11%', form: ['D', 'W', 'W', 'D', 'L'] },
       { team: 'Maharashtra', shortName: 'MAH', color: '#14B8A6', matchCategory: 'Domestic', played: 6, won: 2, lost: 2, drawn: 2, points: 32, nrr: '44.44%', form: ['L', 'D', 'W', 'L', 'W'] },
       { team: 'India Women', shortName: 'INDW', color: '#EC4899', matchCategory: 'Women', played: 3, won: 2, lost: 0, drawn: 1, points: 28, nrr: '77.78%', form: ['W', 'D', 'W'] },
-      { team: 'Australia Women', shortName: 'AUSW', color: '#FBBF24', matchCategory: 'Women', played: 3, won: 1, lost: 1, drawn: 1, points: 16, nrr: '44.44%', form: ['L', 'D', 'W'] },
+      { team: 'Australia Women', shortName: 'AUSW', color: '#FBBF24', matchCategory: 'Women', played: 3, won: 1, lost: 1, drawn: 1, points: 16, nrr: '38.89%', form: ['L', 'D', 'W'] },
     ],
   };
 }
 
 export async function getFormatStandingsData(): Promise<FormatStandingsMap> {
-  const completed = await MatchHistory.find({ category: 'completed' }).maxTimeMS(5000).lean();
+  const [completed, overrides] = await Promise.all([
+    MatchHistory.find({ category: 'completed' }).maxTimeMS(5000).lean(),
+    StandingsOverride.find().lean(),
+  ]);
   const baseTables = buildBaseStandings();
 
   for (const item of completed) {
-    if ((item.format || 'T20') !== 'T20') continue;
+    if ((item.format || 'T20') !== 'T20' || !item.cycleNumber) continue;
     const winner = baseTables.T20.find((t) =>
       item.resultText.toLowerCase().includes(t.team.toLowerCase())
     );
-    if (winner && item.cycleNumber) {
+    const loser = baseTables.T20.find(
+      (t) =>
+        t.shortName !== winner?.shortName &&
+        item.title.toLowerCase().includes(t.team.toLowerCase())
+    );
+    if (winner) {
       winner.played += 1;
       winner.won += 1;
       winner.points += 2;
     }
+    if (loser) {
+      loser.played += 1;
+      loser.lost += 1;
+    }
+  }
+
+  for (const ov of overrides) {
+    const list = baseTables[ov.format];
+    const idx = list.findIndex((t) => t.shortName === ov.shortName);
+    const entry: StandingEntry = {
+      team: ov.team,
+      shortName: ov.shortName,
+      color: ov.color,
+      matchCategory: ov.matchCategory,
+      played: ov.played,
+      won: ov.won,
+      lost: ov.lost,
+      drawn: ov.drawn,
+      points: ov.points,
+      nrr: ov.nrr,
+      form: idx >= 0 ? list[idx].form : ['W'],
+    };
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
   }
 
   baseTables.T20.sort((a, b) => b.points - a.points);
@@ -85,27 +118,30 @@ export async function getFormatStandingsData(): Promise<FormatStandingsMap> {
 }
 
 export async function getSeriesCatalogData() {
-  const liveMatches = await Match.find(
-    {},
-    {
-      matchId: 1,
-      title: 1,
-      format: 1,
-      matchCategory: 1,
-      currentScore: 1,
-      currentWickets: 1,
-      legalBalls: 1,
-      status: 1,
-      venue: 1,
-    }
-  )
-    .maxTimeMS(5000)
-    .lean();
+  const [liveMatches, customSeries, standings] = await Promise.all([
+    Match.find(
+      { isDeleted: { $ne: true } },
+      {
+        matchId: 1,
+        title: 1,
+        format: 1,
+        matchCategory: 1,
+        currentScore: 1,
+        currentWickets: 1,
+        legalBalls: 1,
+        status: 1,
+        venue: 1,
+      }
+    )
+      .maxTimeMS(5000)
+      .lean(),
+    AdminSeries.find().lean(),
+    getFormatStandingsData(),
+  ]);
 
   const byId = new Map(liveMatches.map((m) => [m.matchId, m]));
-  const standings = await getFormatStandingsData();
 
-  return [
+  const baseSeries = [
     {
       seriesId: 'ind-aus-odi-2026',
       name: 'India vs Australia ODI Series 2026',
@@ -229,4 +265,29 @@ export async function getSeriesCatalogData() {
       ],
     },
   ];
+
+  const bySeriesId = new Map(baseSeries.map((s) => [s.seriesId, s]));
+  for (const cs of customSeries) {
+    if (bySeriesId.has(cs.seriesId)) {
+      const existing = bySeriesId.get(cs.seriesId)!;
+      existing.name = cs.name;
+      existing.status = cs.status;
+      existing.seriesScore = cs.seriesScore;
+      existing.totalMatches = cs.totalMatches;
+    } else {
+      baseSeries.push({
+        seriesId: cs.seriesId,
+        name: cs.name,
+        matchCategory: cs.matchCategory,
+        format: cs.format,
+        status: cs.status,
+        seriesScore: cs.seriesScore,
+        totalMatches: cs.totalMatches,
+        standings: standings[cs.format] || [],
+        fixtures: [],
+      } as (typeof baseSeries)[number]);
+    }
+  }
+
+  return baseSeries;
 }

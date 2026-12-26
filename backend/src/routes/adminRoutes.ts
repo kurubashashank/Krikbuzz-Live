@@ -21,6 +21,7 @@ import {
   listAdminTeams,
   listAdminUsers,
   muteAdminUser,
+  permanentDeleteAdminMatch,
   recalculateMatchPredictions,
   resetMatchLeaderboard,
   restoreAdminMatch,
@@ -48,6 +49,7 @@ router.get('/matches', listAdminMatches);
 router.post('/matches', createAdminMatch);
 router.patch('/matches/:id', updateAdminMatch);
 router.delete('/matches/:id', softDeleteAdminMatch);
+router.delete('/matches/:id/permanent', permanentDeleteAdminMatch);
 router.post('/matches/:id/restore', restoreAdminMatch);
 router.post('/matches/:id/duplicate', duplicateAdminMatch);
 router.post('/matches/:id/feature', featureAdminMatch);

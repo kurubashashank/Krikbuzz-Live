@@ -19,6 +19,16 @@ interface MeResponse {
     totalPredictions: number;
     correctPredictions: number;
     pendingPredictions?: number;
+    scoredPredictions?: number;
+  };
+  matchStats?: {
+    matchId: string;
+    rank: number | null;
+    totalPoints: number;
+    totalPredictions: number;
+    correctPredictions: number;
+    pendingPredictions?: number;
+    scoredPredictions?: number;
   };
 }
 
@@ -32,11 +42,13 @@ export const ProfilePage: React.FC = () => {
   const setNotificationPref = useAppStore((s) => s.setNotificationPref);
 
   const { data } = useQuery({
-    queryKey: ['auth', 'me', user?._id],
-    queryFn: () => apiRequest<MeResponse>('/api/auth/me'),
+    queryKey: ['auth', 'me', user?._id, activeMatchId],
+    queryFn: () => apiRequest<MeResponse>(`/api/auth/me?matchId=${encodeURIComponent(activeMatchId)}`),
     enabled: Boolean(user),
     refetchOnMount: 'always',
   });
+
+  const displayStats = data?.matchStats || data?.stats;
 
   if (!user) {
     return (
@@ -88,12 +100,17 @@ export const ProfilePage: React.FC = () => {
 
       <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
         <div className="sm:col-span-6 glass-card rounded-2xl p-5">
-          <div className="flex items-center gap-2 text-xs text-slate-400 uppercase font-semibold">
-            <Trophy className="h-4 w-4 text-electric-400" />
-            Total Points
+          <div className="flex items-center justify-between text-xs text-slate-400 uppercase font-semibold">
+            <span className="flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-electric-400" />
+              Total Points
+            </span>
+            {data?.matchStats?.rank && (
+              <span className="font-mono text-electric-400">Rank #{data.matchStats.rank}</span>
+            )}
           </div>
           <div className="mt-2 text-3xl font-extrabold font-mono text-electric-400">
-            {data?.stats.totalPoints ?? 0}
+            {displayStats?.totalPoints ?? 0}
           </div>
         </div>
 
@@ -104,11 +121,11 @@ export const ProfilePage: React.FC = () => {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-3xl font-extrabold font-mono text-white">
-              {data?.stats.totalPredictions ?? 0}
+              {displayStats?.totalPredictions ?? 0}
             </span>
-            {(data?.stats.pendingPredictions ?? 0) > 0 && (
+            {(displayStats?.pendingPredictions ?? 0) > 0 && (
               <span className="text-xs font-semibold text-amber-400">
-                ({data?.stats.pendingPredictions} pending)
+                ({displayStats?.pendingPredictions} pending)
               </span>
             )}
           </div>
@@ -120,7 +137,7 @@ export const ProfilePage: React.FC = () => {
             Exact Hits
           </div>
           <div className="mt-2 text-3xl font-extrabold font-mono text-white">
-            {data?.stats.correctPredictions ?? 0}
+            {displayStats?.correctPredictions ?? 0}
           </div>
         </div>
       </div>

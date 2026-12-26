@@ -695,6 +695,7 @@ export async function generateInningsSummary(params: {
   score: number;
   wickets: number;
   overs: string;
+  isInningsComplete?: boolean;
   topScorer: { name: string; runs: number; balls: number } | null;
   bestBowler: { name: string; wickets: number; runs: number; overs: string } | null;
   turningPoint: string;
@@ -722,19 +723,29 @@ export async function generateInningsSummary(params: {
     },
   ];
 
-  const deterministicText = `${params.teamName} finished at ${params.score}/${params.wickets} in ${params.overs} overs. ${highlights[0].value}; ${highlights[1].value}.`;
+  const complete = Boolean(params.isInningsComplete);
+  const deterministicText = complete
+    ? `${params.teamName} finished at ${params.score}/${params.wickets} in ${params.overs} overs. ${highlights[0].value}; ${highlights[1].value}.`
+    : `${params.teamName} are ${params.score}/${params.wickets} in ${params.overs} overs so far. ${highlights[0].value}; ${highlights[1].value}.`;
 
   if (env.GROQ_API_KEY || env.GEMINI_API_KEY) {
-    const systemPrompt = `You are a cricket broadcast analyst. Write a crisp 1-sentence innings summary using ONLY the verified JSON facts below. Never invent any stats or player names.`;
+    const progressRule = complete
+      ? 'The innings is complete.'
+      : 'The innings is STILL IN PROGRESS — say "so far" and NEVER say "finished", "ended", or "completed".';
+    const systemPrompt = `You are a cricket broadcast analyst. Write a crisp 1-sentence innings summary using ONLY the verified JSON facts below. ${progressRule} Never invent any stats or player names.`;
     const userPrompt = `Facts: ${JSON.stringify({
       teamName: params.teamName,
       score: `${params.score}/${params.wickets}`,
       overs: params.overs,
+      isInningsComplete: complete,
       highlights,
     })}`;
     const llmText = await callLLM(systemPrompt, userPrompt, 120);
     if (llmText && llmText.trim().length > 10) {
-      return { summaryText: llmText.trim(), highlights, source: 'ai' };
+      const cleaned = complete
+        ? llmText.trim()
+        : llmText.trim().replace(/\b(finished|completed|ended)\b/gi, 'stand');
+      return { summaryText: cleaned, highlights, source: 'ai' };
     }
   }
 

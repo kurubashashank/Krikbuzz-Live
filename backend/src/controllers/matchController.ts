@@ -667,11 +667,19 @@ export async function getInningsSummary(req: Request, res: Response, next: NextF
       turningPoint = `${topScorer.name}'s ${topScorer.runs} off ${topScorer.balls} balls set the tempo`;
     }
 
+    const isInningsComplete = Boolean(
+      histMatch ||
+        (liveMatch?.innings1Summary && (liveMatch.legalBalls < 6 || liveMatch.status === 'innings_break')) ||
+        liveMatch?.status === 'innings_break' ||
+        liveMatch?.status === 'completed'
+    );
+
     const generated = await generateInningsSummary({
       teamName,
       score,
       wickets,
       overs,
+      isInningsComplete,
       topScorer,
       bestBowler,
       turningPoint,
@@ -686,6 +694,7 @@ export async function getInningsSummary(req: Request, res: Response, next: NextF
         score,
         wickets,
         overs,
+        isInningsComplete,
         ...generated,
       },
     });

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { User } from '../models/User';
 import { Prediction } from '../models/Prediction';
 import { AuthenticatedRequest, signAuthToken } from '../middleware/auth';
+import { getMatchLeaderboard } from '../services/predictionService';
 import { ConflictError, UnauthorizedError } from '../utils/errors';
 import mongoose from 'mongoose';
 
@@ -87,25 +88,56 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
 export async function getMe(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
   try {
     const user = req.user!;
-    const stats = await Prediction.aggregate([
-      { $match: { userId: new mongoose.Types.ObjectId(user._id) } },
-      {
-        $group: {
-          _id: '$userId',
-          totalPoints: { $sum: '$points' },
-          totalPredictions: { $sum: 1 },
-          correctPredictions: { $sum: { $cond: [{ $eq: ['$points', 10] }, 1, 0] } },
-          pendingPredictions: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+    const matchId = typeof req.query.matchId === 'string' && req.query.matchId.trim()
+      ? req.query.matchId.trim()
+      : 'demo';
+
+    const userObjectId = new mongoose.Types.ObjectId(user._id);
+    const [allStats, matchAgg, leaderboard] = await Promise.all([
+      Prediction.aggregate([
+        { $match: { userId: userObjectId } },
+        {
+          $group: {
+            _id: '$userId',
+            totalPoints: { $sum: '$points' },
+            totalPredictions: { $sum: 1 },
+            correctPredictions: { $sum: { $cond: [{ $eq: ['$points', 10] }, 1, 0] } },
+            pendingPredictions: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+            scoredPredictions: { $sum: { $cond: [{ $eq: ['$status', 'scored'] }, 1, 0] } },
+          },
         },
-      },
+      ]),
+      Prediction.aggregate([
+        { $match: { userId: userObjectId, matchId } },
+        {
+          $group: {
+            _id: '$userId',
+            totalPoints: { $sum: '$points' },
+            totalPredictions: { $sum: 1 },
+            correctPredictions: { $sum: { $cond: [{ $eq: ['$points', 10] }, 1, 0] } },
+            pendingPredictions: { $sum: { $cond: [{ $eq: ['$status', 'pending'] }, 1, 0] } },
+            scoredPredictions: { $sum: { $cond: [{ $eq: ['$status', 'scored'] }, 1, 0] } },
+          },
+        },
+      ]),
+      getMatchLeaderboard(matchId),
     ]);
 
-    const summary = stats[0] || {
+    const summary = allStats[0] || {
       totalPoints: 0,
       totalPredictions: 0,
       correctPredictions: 0,
       pendingPredictions: 0,
+      scoredPredictions: 0,
     };
+    const matchSummary = matchAgg[0] || {
+      totalPoints: 0,
+      totalPredictions: 0,
+      correctPredictions: 0,
+      pendingPredictions: 0,
+      scoredPredictions: 0,
+    };
+    const lbEntry = leaderboard.find((r) => r.userId === user._id);
 
     res.status(200).json({
       user,
@@ -114,6 +146,16 @@ export async function getMe(req: AuthenticatedRequest, res: Response, next: Next
         totalPredictions: summary.totalPredictions,
         correctPredictions: summary.correctPredictions,
         pendingPredictions: summary.pendingPredictions,
+        scoredPredictions: summary.scoredPredictions,
+      },
+      matchStats: {
+        matchId,
+        rank: lbEntry?.rank ?? null,
+        totalPoints: lbEntry?.totalPoints ?? matchSummary.totalPoints,
+        totalPredictions: lbEntry?.totalPredictions ?? matchSummary.totalPredictions,
+        correctPredictions: lbEntry?.correctPredictions ?? matchSummary.correctPredictions,
+        pendingPredictions: matchSummary.pendingPredictions,
+        scoredPredictions: matchSummary.scoredPredictions,
       },
     });
   } catch (err) {
