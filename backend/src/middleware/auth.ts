@@ -53,6 +53,29 @@ export function requireAuth(req: AuthenticatedRequest, _res: Response, next: Nex
   }
 }
 
+export function optionalAuth(req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.slice(7).trim();
+  if (!token) {
+    return next();
+  }
+  try {
+    const decoded = jwt.verify(token, env.JWT_SECRET) as AuthUser;
+    req.user = {
+      _id: decoded._id,
+      name: decoded.name,
+      email: decoded.email,
+      role: decoded.role,
+    };
+  } catch {
+    // Ignore invalid/expired token for optional auth
+  }
+  next();
+}
+
 export function requireAdmin(req: AuthenticatedRequest, _res: Response, next: NextFunction): void {
   if (!req.user) {
     return next(new UnauthorizedError('Authentication required'));

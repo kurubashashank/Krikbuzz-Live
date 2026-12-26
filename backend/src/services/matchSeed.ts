@@ -119,7 +119,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
   const seedFixtures = [
     {
       matchId: 'upcoming-1',
-      title: 'Chennai Challengers vs Delhi Dynamos',
+      title: 'Chennai Super Kings vs Delhi Capitals',
       category: 'upcoming' as const,
       venue: 'MA Chidambaram Stadium, Chennai',
       team1: FRANCHISE_ROSTERS.CHE,
@@ -148,18 +148,18 @@ export async function ensureDemoMatch(): Promise<IMatch> {
     },
     {
       matchId: 'completed-1',
-      title: 'Bengaluru Blasters vs Chennai Challengers',
+      title: 'Royal Challengers Bengaluru vs Chennai Super Kings',
       category: 'completed' as const,
       venue: 'M. Chinnaswamy Stadium, Bengaluru',
       playerOfTheMatch: 'Aarav Nair (74 off 46)',
       team1: { ...FRANCHISE_ROSTERS.BLR, score: '184/6 (20.0)' },
       team2: { ...FRANCHISE_ROSTERS.CHE, score: '179/8 (20.0)' },
       groundUpdates: [
-        { time: 'Post-Match', text: 'Bengaluru Blasters defended 12 runs in the final over to seal a 5-run win.' },
+        { time: 'Post-Match', text: 'Royal Challengers Bengaluru defended 12 runs in the final over to seal a 5-run win.' },
       ],
       scorecard: {
         innings1: {
-          teamName: 'Bengaluru Blasters',
+          teamName: 'Royal Challengers Bengaluru',
           shortName: 'BLR',
           score: 184,
           wickets: 6,
@@ -187,7 +187,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
           ],
         },
         innings2: {
-          teamName: 'Chennai Challengers',
+          teamName: 'Chennai Super Kings',
           shortName: 'CHE',
           score: 179,
           wickets: 8,
@@ -213,23 +213,23 @@ export async function ensureDemoMatch(): Promise<IMatch> {
           ],
         },
       },
-      resultText: 'Bengaluru Blasters won by 5 run(s)',
+      resultText: 'Royal Challengers Bengaluru won by 5 run(s)',
       scheduledAt: new Date(now - 24 * 3600 * 1000),
     },
     {
       matchId: 'completed-2',
-      title: 'Mumbai Mavericks vs Delhi Dynamos',
+      title: 'Mumbai Indians vs Delhi Capitals',
       category: 'completed' as const,
       venue: 'Wankhede Stadium, Mumbai',
       playerOfTheMatch: 'Ishaan Sawant (68* off 41)',
       team1: { ...FRANCHISE_ROSTERS.DEL, score: '162/7 (20.0)' },
       team2: { ...FRANCHISE_ROSTERS.MUM, score: '165/4 (18.4)' },
       groundUpdates: [
-        { time: 'Post-Match', text: 'Mumbai Mavericks chased down 163 with 8 balls to spare under lights.' },
+        { time: 'Post-Match', text: 'Mumbai Indians chased down 163 with 8 balls to spare under lights.' },
       ],
       scorecard: {
         innings1: {
-          teamName: 'Delhi Dynamos',
+          teamName: 'Delhi Capitals',
           shortName: 'DEL',
           score: 162,
           wickets: 7,
@@ -253,7 +253,7 @@ export async function ensureDemoMatch(): Promise<IMatch> {
           ],
         },
         innings2: {
-          teamName: 'Mumbai Mavericks',
+          teamName: 'Mumbai Indians',
           shortName: 'MUM',
           score: 165,
           wickets: 4,
@@ -277,25 +277,318 @@ export async function ensureDemoMatch(): Promise<IMatch> {
           ],
         },
       },
-      resultText: 'Mumbai Mavericks won by 6 wicket(s)',
+      resultText: 'Mumbai Indians won by 6 wicket(s)',
       scheduledAt: new Date(now - 48 * 3600 * 1000),
+    },
+    {
+      matchId: 'completed-3',
+      title: 'India vs Australia (1st ODI)',
+      category: 'completed',
+      format: 'ODI',
+      matchCategory: 'International',
+      venue: 'Adelaide Oval, Adelaide',
+      playerOfTheMatch: 'Shubman Gill',
+      team1: {
+        name: FRANCHISE_ROSTERS.IND.name,
+        shortName: 'IND',
+        color: FRANCHISE_ROSTERS.IND.color,
+        score: '312/6 (50.0 ov)',
+        squad: FRANCHISE_ROSTERS.IND.squad,
+        staff: FRANCHISE_ROSTERS.IND.staff,
+      },
+      team2: {
+        name: FRANCHISE_ROSTERS.AUS.name,
+        shortName: 'AUS',
+        color: FRANCHISE_ROSTERS.AUS.color,
+        score: '288/9 (50.0 ov)',
+        squad: FRANCHISE_ROSTERS.AUS.squad,
+        staff: FRANCHISE_ROSTERS.AUS.staff,
+      },
+      groundUpdates: [
+        { time: 'Post-Match', text: 'India take a 1-0 lead in the 3-match ODI series.' },
+      ],
+      scorecard: {
+        innings1: {
+          teamName: 'India',
+          shortName: 'IND',
+          score: 312,
+          wickets: 6,
+          overs: '50.0',
+          extras: { wides: 6, noBalls: 1, byes: 2, legByes: 3, total: 12 },
+          batsmanStats: [
+            { name: 'Shubman Gill', runs: 108, balls: 96, fours: 11, sixes: 3, out: true, dismissalText: 'c Alex Carey b Pat Cummins' },
+            { name: 'Rohit Sharma', runs: 64, balls: 52, fours: 7, sixes: 3, out: true, dismissalText: 'b Mitchell Starc' },
+            { name: 'Virat Kohli', runs: 54, balls: 58, fours: 5, sixes: 0, out: true, dismissalText: 'c Travis Head b Adam Zampa' },
+            { name: 'KL Rahul', runs: 46, balls: 38, fours: 4, sixes: 1, out: false },
+          ],
+          bowlerStats: [
+            { name: 'Pat Cummins', legalBalls: 60, runs: 58, wickets: 2 },
+            { name: 'Mitchell Starc', legalBalls: 60, runs: 66, wickets: 2 },
+            { name: 'Adam Zampa', legalBalls: 60, runs: 54, wickets: 2 },
+            { name: 'Josh Hazlewood', legalBalls: 60, runs: 59, wickets: 0 },
+            { name: 'Glenn Maxwell', legalBalls: 60, runs: 63, wickets: 0 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 118, overs: '17.2', batsman: 'Rohit Sharma', bowler: 'Mitchell Starc', wicketType: 'bowled' },
+            { wicketNumber: 2, runs: 226, overs: '35.4', batsman: 'Shubman Gill', bowler: 'Pat Cummins', wicketType: 'caught' },
+          ],
+        },
+        innings2: {
+          teamName: 'Australia',
+          shortName: 'AUS',
+          score: 288,
+          wickets: 9,
+          overs: '50.0',
+          extras: { wides: 5, noBalls: 0, byes: 1, legByes: 2, total: 8 },
+          batsmanStats: [
+            { name: 'Travis Head', runs: 79, balls: 68, fours: 9, sixes: 2, out: true, dismissalText: 'b Jasprit Bumrah' },
+            { name: 'Steven Smith', runs: 68, balls: 74, fours: 6, sixes: 0, out: true, dismissalText: 'lbw Kuldeep Yadav' },
+            { name: 'Alex Carey', runs: 52, balls: 46, fours: 5, sixes: 1, out: true, dismissalText: 'c KL Rahul b Mohammed Siraj' },
+            { name: 'Pat Cummins', runs: 31, balls: 24, fours: 2, sixes: 2, out: false },
+          ],
+          bowlerStats: [
+            { name: 'Jasprit Bumrah', legalBalls: 60, runs: 44, wickets: 3 },
+            { name: 'Mohammed Siraj', legalBalls: 60, runs: 56, wickets: 3 },
+            { name: 'Kuldeep Yadav', legalBalls: 60, runs: 52, wickets: 2 },
+            { name: 'Ravindra Jadeja', legalBalls: 60, runs: 58, wickets: 1 },
+            { name: 'Hardik Pandya', legalBalls: 60, runs: 70, wickets: 0 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 102, overs: '15.1', batsman: 'Travis Head', bowler: 'Jasprit Bumrah', wicketType: 'bowled' },
+            { wicketNumber: 2, runs: 184, overs: '32.0', batsman: 'Steven Smith', bowler: 'Kuldeep Yadav', wicketType: 'lbw' },
+          ],
+        },
+      },
+      resultText: 'India won by 24 runs',
+      scheduledAt: new Date(now - 72 * 3600 * 1000),
+    },
+    {
+      matchId: 'completed-4',
+      title: 'England vs South Africa (1st Test)',
+      category: 'completed',
+      format: 'TEST',
+      matchCategory: 'International',
+      venue: 'Edgbaston, Birmingham',
+      playerOfTheMatch: 'Joe Root',
+      team1: {
+        name: FRANCHISE_ROSTERS.ENG.name,
+        shortName: 'ENG',
+        color: FRANCHISE_ROSTERS.ENG.color,
+        score: '384/10 & 218/6',
+        squad: FRANCHISE_ROSTERS.ENG.squad,
+        staff: FRANCHISE_ROSTERS.ENG.staff,
+      },
+      team2: {
+        name: FRANCHISE_ROSTERS.RSA.name,
+        shortName: 'RSA',
+        color: FRANCHISE_ROSTERS.RSA.color,
+        score: '340/10 & 260/10',
+        squad: FRANCHISE_ROSTERS.RSA.squad,
+        staff: FRANCHISE_ROSTERS.RSA.staff,
+      },
+      groundUpdates: [
+        { time: 'Day 4', text: 'England chase 218 in the fourth innings to seal a thrilling 4-wicket Test win.' },
+      ],
+      scorecard: {
+        innings1: {
+          teamName: 'England',
+          shortName: 'ENG',
+          score: 384,
+          wickets: 10,
+          overs: '94.2',
+          extras: { wides: 3, noBalls: 4, byes: 6, legByes: 5, total: 18 },
+          batsmanStats: [
+            { name: 'Joe Root', runs: 142, balls: 188, fours: 16, sixes: 1, out: true, dismissalText: 'c Kyle Verreynne b Kagiso Rabada' },
+            { name: 'Harry Brook', runs: 88, balls: 92, fours: 10, sixes: 2, out: true, dismissalText: 'b Keshav Maharaj' },
+            { name: 'Ben Stokes', runs: 54, balls: 71, fours: 6, sixes: 1, out: true, dismissalText: 'c Aiden Markram b Marco Jansen' },
+          ],
+          bowlerStats: [
+            { name: 'Kagiso Rabada', legalBalls: 132, runs: 84, wickets: 4 },
+            { name: 'Keshav Maharaj', legalBalls: 144, runs: 96, wickets: 3 },
+            { name: 'Marco Jansen', legalBalls: 120, runs: 78, wickets: 3 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 62, overs: '14.3', batsman: 'Zak Crawley', bowler: 'Kagiso Rabada', wicketType: 'caught' },
+          ],
+        },
+        innings2: {
+          teamName: 'South Africa',
+          shortName: 'RSA',
+          score: 340,
+          wickets: 10,
+          overs: '88.0',
+          extras: { wides: 2, noBalls: 3, byes: 4, legByes: 4, total: 13 },
+          batsmanStats: [
+            { name: 'Temba Bavuma', runs: 98, balls: 144, fours: 11, sixes: 0, out: true, dismissalText: 'b Jofra Archer' },
+            { name: 'Tony de Zorzi', runs: 74, balls: 112, fours: 9, sixes: 0, out: true, dismissalText: 'c Jamie Smith b Mark Wood' },
+            { name: 'Aiden Markram', runs: 56, balls: 80, fours: 7, sixes: 1, out: true, dismissalText: 'lbw Ben Stokes' },
+          ],
+          bowlerStats: [
+            { name: 'Jofra Archer', legalBalls: 126, runs: 74, wickets: 4 },
+            { name: 'Mark Wood', legalBalls: 114, runs: 79, wickets: 3 },
+            { name: 'Ben Stokes', legalBalls: 96, runs: 58, wickets: 3 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 78, overs: '18.5', batsman: 'Aiden Markram', bowler: 'Ben Stokes', wicketType: 'lbw' },
+          ],
+        },
+      },
+      resultText: 'England won by 4 wickets',
+      scheduledAt: new Date(now - 96 * 3600 * 1000),
+    },
+    {
+      matchId: 'completed-5',
+      title: 'India Women vs Australia Women (1st T20I)',
+      category: 'completed',
+      format: 'T20',
+      matchCategory: 'Women',
+      venue: 'Wankhede Stadium, Mumbai',
+      playerOfTheMatch: 'Smriti Mandhana',
+      team1: {
+        name: FRANCHISE_ROSTERS.IND_W.name,
+        shortName: 'INDW',
+        color: FRANCHISE_ROSTERS.IND_W.color,
+        score: '176/4 (20.0 ov)',
+        squad: FRANCHISE_ROSTERS.IND_W.squad,
+        staff: FRANCHISE_ROSTERS.IND_W.staff,
+      },
+      team2: {
+        name: FRANCHISE_ROSTERS.AUS_W.name,
+        shortName: 'AUSW',
+        color: FRANCHISE_ROSTERS.AUS_W.color,
+        score: '162/7 (20.0 ov)',
+        squad: FRANCHISE_ROSTERS.AUS_W.squad,
+        staff: FRANCHISE_ROSTERS.AUS_W.staff,
+      },
+      groundUpdates: [
+        { time: 'Post-Match', text: 'Smriti Mandhana hits 82* off 49 balls to guide India Women to victory.' },
+      ],
+      scorecard: {
+        innings1: {
+          teamName: 'India Women',
+          shortName: 'INDW',
+          score: 176,
+          wickets: 4,
+          overs: '20.0',
+          extras: { wides: 4, noBalls: 1, byes: 0, legByes: 2, total: 7 },
+          batsmanStats: [
+            { name: 'Smriti Mandhana', runs: 82, balls: 49, fours: 10, sixes: 3, out: false },
+            { name: 'Harmanpreet Kaur', runs: 44, balls: 29, fours: 5, sixes: 2, out: true, dismissalText: 'c Alyssa Healy b Megan Schutt' },
+            { name: 'Shafali Verma', runs: 28, balls: 18, fours: 4, sixes: 1, out: true, dismissalText: 'b Ashleigh Gardner' },
+          ],
+          bowlerStats: [
+            { name: 'Megan Schutt', legalBalls: 24, runs: 31, wickets: 2 },
+            { name: 'Ashleigh Gardner', legalBalls: 24, runs: 34, wickets: 2 },
+            { name: 'Ellyse Perry', legalBalls: 24, runs: 38, wickets: 0 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 48, overs: '5.2', batsman: 'Shafali Verma', bowler: 'Ashleigh Gardner', wicketType: 'bowled' },
+          ],
+        },
+        innings2: {
+          teamName: 'Australia Women',
+          shortName: 'AUSW',
+          score: 162,
+          wickets: 7,
+          overs: '20.0',
+          extras: { wides: 3, noBalls: 0, byes: 1, legByes: 1, total: 5 },
+          batsmanStats: [
+            { name: 'Beth Mooney', runs: 54, balls: 39, fours: 6, sixes: 1, out: true, dismissalText: 'c Richa Ghosh b Deepti Sharma' },
+            { name: 'Ellyse Perry', runs: 41, balls: 30, fours: 4, sixes: 1, out: false },
+          ],
+          bowlerStats: [
+            { name: 'Deepti Sharma', legalBalls: 24, runs: 26, wickets: 3 },
+            { name: 'Renuka Singh', legalBalls: 24, runs: 29, wickets: 2 },
+            { name: 'Radha Yadav', legalBalls: 24, runs: 33, wickets: 2 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 41, overs: '4.5', batsman: 'Alyssa Healy', bowler: 'Renuka Singh', wicketType: 'bowled' },
+          ],
+        },
+      },
+      resultText: 'India Women won by 14 runs',
+      scheduledAt: new Date(now - 120 * 3600 * 1000),
+    },
+    {
+      matchId: 'completed-6',
+      title: 'Karnataka vs Maharashtra (Round 3)',
+      category: 'completed',
+      format: 'TEST',
+      matchCategory: 'Domestic',
+      venue: 'M. Chinnaswamy Stadium, Bengaluru',
+      playerOfTheMatch: 'Nikin Jose',
+      team1: {
+        name: FRANCHISE_ROSTERS.KAR.name,
+        shortName: 'KAR',
+        color: FRANCHISE_ROSTERS.KAR.color,
+        score: '342/10 (88.4 ov)',
+        squad: FRANCHISE_ROSTERS.KAR.squad,
+        staff: FRANCHISE_ROSTERS.KAR.staff,
+      },
+      team2: {
+        name: FRANCHISE_ROSTERS.MAH.name,
+        shortName: 'MAH',
+        color: FRANCHISE_ROSTERS.MAH.color,
+        score: '296/10 (81.2 ov)',
+        squad: FRANCHISE_ROSTERS.MAH.squad,
+        staff: FRANCHISE_ROSTERS.MAH.staff,
+      },
+      groundUpdates: [
+        { time: 'Post-Match', text: 'Nikin Jose scored 118 and Prasidh Krishna took 4 wickets as Karnataka won by 46 runs.' },
+      ],
+      scorecard: {
+        innings1: {
+          teamName: 'Karnataka',
+          shortName: 'KAR',
+          score: 342,
+          wickets: 10,
+          overs: '88.4',
+          extras: { wides: 3, noBalls: 2, byes: 4, legByes: 3, total: 12 },
+          batsmanStats: [
+            { name: 'Nikin Jose', runs: 118, balls: 154, fours: 14, sixes: 2, out: true, dismissalText: 'c Ruturaj Gaikwad b Mukesh Choudhary' },
+            { name: 'Mayank Agarwal', runs: 76, balls: 108, fours: 9, sixes: 1, out: true, dismissalText: 'b Rajvardhan Hangargekar' },
+            { name: 'Devdutt Padikkal', runs: 62, balls: 91, fours: 7, sixes: 1, out: true, dismissalText: 'lbw Satyajeet Bachhav' },
+          ],
+          bowlerStats: [
+            { name: 'Rajvardhan Hangargekar', legalBalls: 120, runs: 82, wickets: 4 },
+            { name: 'Mukesh Choudhary', legalBalls: 126, runs: 79, wickets: 3 },
+            { name: 'Satyajeet Bachhav', legalBalls: 132, runs: 94, wickets: 3 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 124, overs: '29.2', batsman: 'Mayank Agarwal', bowler: 'Rajvardhan Hangargekar', wicketType: 'bowled' },
+          ],
+        },
+        innings2: {
+          teamName: 'Maharashtra',
+          shortName: 'MAH',
+          score: 296,
+          wickets: 10,
+          overs: '81.2',
+          extras: { wides: 2, noBalls: 1, byes: 3, legByes: 2, total: 8 },
+          batsmanStats: [
+            { name: 'Ruturaj Gaikwad', runs: 94, balls: 128, fours: 11, sixes: 1, out: true, dismissalText: 'c BR Sharath b Prasidh Krishna' },
+            { name: 'Ankit Bawne', runs: 67, balls: 102, fours: 8, sixes: 0, out: true, dismissalText: 'b Vyshak Vijaykumar' },
+          ],
+          bowlerStats: [
+            { name: 'Prasidh Krishna', legalBalls: 120, runs: 68, wickets: 4 },
+            { name: 'Vyshak Vijaykumar', legalBalls: 114, runs: 71, wickets: 3 },
+            { name: 'Shreyas Gopal', legalBalls: 108, runs: 74, wickets: 3 },
+          ],
+          fallOfWickets: [
+            { wicketNumber: 1, runs: 148, overs: '38.4', batsman: 'Ruturaj Gaikwad', bowler: 'Prasidh Krishna', wicketType: 'caught' },
+          ],
+        },
+      },
+      resultText: 'Karnataka won by 46 runs',
+      scheduledAt: new Date(now - 144 * 3600 * 1000),
     },
   ];
 
   for (const fixture of seedFixtures) {
     await MatchHistory.updateOne(
       { matchId: fixture.matchId },
-      { $setOnInsert: fixture },
+      { $set: fixture },
       { upsert: true }
-    );
-    // Upgrade legacy seeded docs that lacked squad/staff
-    await MatchHistory.updateOne(
-      { matchId: fixture.matchId, 'team1.squad': { $size: 0 } },
-      { $set: fixture }
-    );
-    await MatchHistory.updateOne(
-      { matchId: fixture.matchId, 'team1.squad': { $exists: false } },
-      { $set: fixture }
     );
   }
 
@@ -389,11 +682,14 @@ export async function ensureDemoMatch(): Promise<IMatch> {
         dirty = true;
       }
       if (
+        (r1 && m.teams[0] && m.teams[0].name !== r1.name) ||
+        (r2 && m.teams[1] && m.teams[1].name !== r2.name) ||
         (cfg.matchId === 't20-live-2' && m.teams[1]?.shortName !== 'RR') ||
         (cfg.matchId === 'women-live-1' && m.teams[0]?.shortName !== 'INDW')
       ) {
         const fresh = buildFreshMatchState(cfg.matchId, m.lastSeq, m.cycleNumber, cfg);
         await Match.updateOne({ matchId: cfg.matchId }, { $set: fresh });
+        m = (await Match.findOne({ matchId: cfg.matchId }))!;
         dirty = false;
       }
       if (dirty) await m.save();

@@ -8,84 +8,92 @@ interface StadiumTeamDisplayProps {
   onClick: () => void;
 }
 
+function isLightColor(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.64;
+}
+
 /**
- * Physical stadium-mounted illuminated LED team display integrated into the left/right grandstand stands.
- * Uses CSS 3D perspective matching the stadium bowl, LED pixel matrix, and ambient light emission.
+ * Giant realistic fabric fan banner draped across the left/right stadium stands.
+ * Contains ONLY the team's actual name with fabric folds, wrinkles, perspective,
+ * stadium lighting shadows, and gentle wind movement.
  */
 export const StadiumTeamDisplay: React.FC<StadiumTeamDisplayProps> = ({
-  shortName,
   teamName,
   ledColor,
   side,
   onClick,
 }) => {
-  const rotateY = side === 'left' ? 'rotateY(20deg)' : 'rotateY(-20deg)';
+  const lightCloth = isLightColor(ledColor);
+  const waveClass = side === 'left' ? 'tifo-cloth-left' : 'tifo-cloth-right';
 
   return (
-    <div className="flex flex-col items-center">
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label={`Open ${teamName} scorecard`}
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Open ${teamName} scorecard`}
+      className={`${waveClass} group relative w-[132px] sm:w-[205px] md:w-[250px] lg:w-[295px] min-h-[54px] sm:min-h-[76px] lg:min-h-[90px] px-3 sm:px-5 py-2 sm:py-3 flex items-center justify-center text-center cursor-pointer focus:outline-none overflow-hidden opacity-90 hover:opacity-100 transition-opacity`}
+      style={{
+        background: `linear-gradient(135deg, ${ledColor}cc 0%, ${ledColor}99 50%, ${ledColor}c4 100%)`,
+        boxShadow:
+          '0 14px 28px rgba(0,0,0,0.75), inset 0 2px 6px rgba(255,255,255,0.18), inset 0 -10px 20px rgba(0,0,0,0.52)',
+        clipPath:
+          side === 'left'
+            ? 'polygon(0% 4%, 98% 0%, 100% 96%, 2% 100%)'
+            : 'polygon(2% 0%, 100% 4%, 98% 100%, 0% 96%)',
+        maskImage: 'linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, black 18%, black 82%, rgba(0,0,0,0.85) 100%)',
+        WebkitMaskImage:
+          'linear-gradient(to bottom, rgba(0,0,0,0.92) 0%, black 18%, black 82%, rgba(0,0,0,0.85) 100%)',
+      }}
+    >
+      {/* Realistic Fabric Folds & Drape Wrinkles */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-65 mix-blend-multiply"
         style={{
-          transform: `perspective(680px) ${rotateY} rotateX(4deg)`,
-          boxShadow: `0 16px 32px rgba(0,0,0,0.8), 0 0 34px ${ledColor}35`,
+          backgroundImage:
+            'repeating-linear-gradient(106deg, rgba(0,0,0,0.26) 0px, rgba(0,0,0,0.26) 5px, rgba(255,255,255,0.08) 11px, rgba(0,0,0,0.06) 19px, rgba(0,0,0,0.22) 26px)',
         }}
-        className="group relative w-[112px] sm:w-[148px] md:w-[168px] bg-[#060a16] border-2 border-slate-700/85 p-1 text-left cursor-pointer transition-all duration-200 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-white/70"
+      />
+
+      {/* Stadium Floodlight Cloth Sheen */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-35"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 15%, rgba(255,255,255,0.42) 0%, transparent 65%), linear-gradient(to bottom, transparent 55%, rgba(0,0,0,0.42) 100%)',
+        }}
+      />
+
+      {/* Woven Fabric Micro-Texture */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none opacity-20"
+        style={{
+          backgroundImage:
+            'repeating-linear-gradient(0deg, rgba(0,0,0,0.2) 0px, rgba(0,0,0,0.2) 1px, transparent 1px, transparent 3px), repeating-linear-gradient(90deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px)',
+        }}
+      />
+
+      {/* Team Name Only — Printed on Cloth */}
+      <span
+        className={`relative z-10 font-black uppercase tracking-wider leading-[1.12] text-xs sm:text-base md:text-lg lg:text-xl select-none transition-transform duration-300 group-hover:scale-[1.02] ${
+          lightCloth ? 'text-slate-950' : 'text-white'
+        }`}
+        style={{
+          textShadow: lightCloth
+            ? '0 1px 0 rgba(255,255,255,0.35)'
+            : '0 2px 10px rgba(0,0,0,0.8), 0 1px 2px rgba(0,0,0,0.9)',
+        }}
       >
-        {/* Illuminated LED Screen Surface */}
-        <div
-          className="relative overflow-hidden px-2.5 py-2 sm:px-3.5 sm:py-3 border border-white/10"
-          style={{
-            background: `linear-gradient(155deg, ${ledColor}38 0%, #070d1f 62%, ${ledColor}22 100%)`,
-          }}
-        >
-          {/* LED Pixel Grid */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none opacity-40"
-            style={{
-              backgroundImage:
-                'radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)',
-              backgroundSize: '3px 3px',
-            }}
-          />
-
-          {/* Top & Bottom LED Light Bars */}
-          <div
-            aria-hidden="true"
-            className="h-[2px] w-full mb-1.5 opacity-85"
-            style={{ backgroundColor: ledColor }}
-          />
-
-          <div className="relative text-center space-y-0.5">
-            <div
-              className="text-lg sm:text-2xl font-black tracking-wider uppercase leading-none"
-              style={{
-                color: '#ffffff',
-                textShadow: `0 0 14px ${ledColor}cc`,
-              }}
-            >
-              {shortName}
-            </div>
-            <div className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-200/90 truncate">
-              {teamName}
-            </div>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="h-[2px] w-full mt-1.5 opacity-60"
-            style={{ backgroundColor: ledColor }}
-          />
-        </div>
-      </button>
-
-      {/* Stand Mounting Brackets */}
-      <div aria-hidden="true" className="flex justify-between w-[72px] sm:w-[96px] pointer-events-none">
-        <div className="h-2.5 w-1.5 bg-slate-800 border-x border-slate-600/40" />
-        <div className="h-2.5 w-1.5 bg-slate-800 border-x border-slate-600/40" />
-      </div>
-    </div>
+        {teamName}
+      </span>
+    </button>
   );
 };

@@ -664,3 +664,23 @@ STRICT RULES:
 
   return direct || INSUFFICIENT_DATA_MSG;
 }
+
+export async function answerGroundedPlayerFact(
+  question: string,
+  verifiedFacts: unknown,
+  fallback: string
+): Promise<string> {
+  if (env.GROQ_API_KEY || env.GEMINI_API_KEY) {
+    const systemPrompt = `You are Krikbuzz Live's cricket stats assistant. Answer ONLY what the user asked using ONLY the verified JSON facts below.
+STRICT RULES:
+1. Answer ONLY the specific stat, player, or format requested in 1 concise sentence.
+2. Do NOT dump extra unrelated stats, bios, or other formats unless the user explicitly asked for them.
+3. NEVER invent or change any number or name.`;
+    const userPrompt = `Verified Facts:\n${JSON.stringify(verifiedFacts)}\n\nQuestion: ${question}`;
+    const llmAnswer = await callLLM(systemPrompt, userPrompt, 160);
+    if (llmAnswer && llmAnswer.trim().length > 0 && llmAnswer.trim() !== INSUFFICIENT_DATA_MSG) {
+      return llmAnswer;
+    }
+  }
+  return fallback;
+}

@@ -418,7 +418,7 @@ export const HomePage: React.FC = () => {
 
       {/* Upcoming & Completed Matches History (Each with its own separate filter) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="glass-card rounded-2xl p-5 space-y-3">
+        <div className="glass-card rounded-2xl p-5 space-y-3 relative z-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <Calendar className="h-4 w-4 text-sky-400" />
@@ -473,7 +473,7 @@ export const HomePage: React.FC = () => {
           })()}
         </div>
 
-        <div className="glass-card rounded-2xl p-5 space-y-3">
+        <div className="glass-card rounded-2xl p-5 space-y-3 relative z-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white flex items-center gap-2">
               <History className="h-4 w-4 text-electric-400" />
@@ -502,19 +502,26 @@ export const HomePage: React.FC = () => {
               );
             }
             return (
-              <div className="space-y-3">
-                {items.slice(0, 4).map((m) => (
+              <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+                {items.map((m) => (
                   <Link
                     key={m._id}
                     to={`/matches/${m.matchId}`}
-                    className="block rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-electric-500/40 p-3.5 space-y-1.5 transition group"
+                    className="block rounded-xl bg-navy-900/70 hover:bg-navy-900 border border-white/5 hover:border-electric-500/40 p-3.5 space-y-2 transition group"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-slate-200 group-hover:text-white transition">
-                        {m.title}
-                      </span>
-                      <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-electric-400">
-                        Scorecard →
+                      <div className="flex items-center gap-2 min-w-0">
+                        {m.format && (
+                          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-200 shrink-0">
+                            {m.format}
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-slate-200 group-hover:text-white transition truncate">
+                          {m.title}
+                        </span>
+                      </div>
+                      <span className="rounded-md bg-white/5 px-2 py-0.5 text-[10px] font-semibold text-electric-400 shrink-0">
+                        Scorecard, Stats & Awards →
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-slate-300">
@@ -526,7 +533,25 @@ export const HomePage: React.FC = () => {
                         {m.team2.shortName}: {m.team2.score || '—'}
                       </span>
                     </div>
-                    <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-semibold text-electric-400">{m.resultText}</div>
+                      {(m.awards?.playerOfTheMatch?.name || m.playerOfTheMatch) && (
+                        <span className="text-[11px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md">
+                          POTM: {m.awards?.playerOfTheMatch?.name || m.playerOfTheMatch}
+                        </span>
+                      )}
+                    </div>
+                    {m.matchStats && (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 pt-0.5 border-t border-white/5">
+                        <span>Total: {m.matchStats.totalRuns} runs</span>
+                        <span>•</span>
+                        <span>{m.matchStats.totalWickets} wkts</span>
+                        <span>•</span>
+                        <span>{m.matchStats.totalFours} fours</span>
+                        <span>•</span>
+                        <span>{m.matchStats.totalSixes} sixes</span>
+                      </div>
+                    )}
                   </Link>
                 ))}
               </div>

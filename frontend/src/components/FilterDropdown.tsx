@@ -20,13 +20,13 @@ export function FilterDropdown<T extends string>({
   const ref = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
+    function handleClickOutside(e: PointerEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
       }
     }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('pointerdown', handleClickOutside);
+    return () => document.removeEventListener('pointerdown', handleClickOutside);
   }, []);
 
   const selectedLabel = options.find((o) => o.value === value)?.label || value;
@@ -37,6 +37,7 @@ export function FilterDropdown<T extends string>({
     <div ref={ref} className="relative inline-block">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-2 rounded-xl bg-navy-900/90 hover:bg-navy-800 border border-white/10 hover:border-white/25 px-3.5 py-2 text-xs font-semibold text-white transition"
       >
@@ -50,7 +51,7 @@ export function FilterDropdown<T extends string>({
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-1.5 w-48 z-40 glass-card rounded-xl p-1.5 shadow-2xl border border-white/15 space-y-0.5">
+        <div className="absolute right-0 mt-1.5 w-48 z-[100] bg-navy-950/95 backdrop-blur-xl rounded-xl p-1.5 shadow-2xl border border-white/15 space-y-0.5">
           {options.map((opt) => {
             const active = opt.value === value;
             return (

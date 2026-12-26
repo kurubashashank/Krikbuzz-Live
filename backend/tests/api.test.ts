@@ -248,7 +248,7 @@ describe('Krikbuzz Live REST API', () => {
       .post('/api/matches/demo/ask')
       .send({ question: 'Who is the top scorer?' });
     expect(topScorerRes.status).toBe(200);
-    expect(topScorerRes.body.answer).toContain('Aarav Nair');
+    expect(topScorerRes.body.answer).toContain('Virat Kohli');
     expect(topScorerRes.body.answer).toContain('10 runs');
 
     const refusedRes = await request(app)

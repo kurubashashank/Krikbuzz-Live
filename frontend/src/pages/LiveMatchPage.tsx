@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Play, Pause, RotateCcw, Zap } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -175,7 +175,12 @@ export const LiveMatchPage: React.FC = () => {
                   return (
                     <tr key={b!.name} className="text-slate-100">
                       <td className="py-2.5 font-semibold">
-                        {b!.name}
+                        <Link
+                          to={`/players/${encodeURIComponent(b!.name)}`}
+                          className="hover:text-electric-400 transition"
+                        >
+                          {b!.name}
+                        </Link>
                         {isStriker && (
                           <span className="ml-1.5 text-electric-400 font-bold">*</span>
                         )}
@@ -200,7 +205,12 @@ export const LiveMatchPage: React.FC = () => {
             </h2>
             {currentBowlerStat ? (
               <div className="space-y-3">
-                <div className="text-lg font-bold text-white">{currentBowlerStat.name}</div>
+                <Link
+                  to={`/players/${encodeURIComponent(currentBowlerStat.name)}`}
+                  className="text-lg font-bold text-white hover:text-electric-400 transition inline-block"
+                >
+                  {currentBowlerStat.name}
+                </Link>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-xl bg-navy-900/70 p-2.5 border border-white/5">
                     <div className="text-[10px] text-slate-400 uppercase">Overs</div>
@@ -368,7 +378,12 @@ export const LiveMatchPage: React.FC = () => {
                             <tr key={b.name} className="text-slate-100">
                               <td className="py-2.5">
                                 <div className="font-semibold">
-                                  {b.name}
+                                  <Link
+                                    to={`/players/${encodeURIComponent(b.name)}`}
+                                    className="hover:text-electric-400 transition"
+                                  >
+                                    {b.name}
+                                  </Link>
                                   {isCurrentlyBatting && b.name === match.striker && (
                                     <span className="ml-1 text-electric-400">*</span>
                                   )}
@@ -437,7 +452,14 @@ export const LiveMatchPage: React.FC = () => {
                               : '0.00';
                           return (
                             <tr key={bw.name} className="text-slate-100">
-                              <td className="py-2 font-semibold">{bw.name}</td>
+                              <td className="py-2 font-semibold">
+                                <Link
+                                  to={`/players/${encodeURIComponent(bw.name)}`}
+                                  className="hover:text-electric-400 transition"
+                                >
+                                  {bw.name}
+                                </Link>
+                              </td>
                               <td className="py-2 text-right font-mono">
                                 {formatOversDisplay(bw.legalBalls)}
                               </td>

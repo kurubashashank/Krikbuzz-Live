@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, MapPin, Users, Award, Radio, ClipboardList } from 'lucide-react';
+import { ArrowLeft, MapPin, Users, Award, Radio, ClipboardList, BarChart3, Trophy } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { MatchHistoryItem } from '../types';
 import { formatOversDisplay } from '../components/ScoreboardCard';
@@ -124,6 +124,127 @@ export const MatchDetailPage: React.FC = () => {
         </div>
       )}
 
+      {/* Match Awards (Completed Matches) */}
+      {m.category === 'completed' && m.awards && (
+        <div className="glass-card rounded-2xl p-5 space-y-4">
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-amber-400" />
+            Match Awards
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 p-3.5 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Player of the Match
+              </div>
+              <Link
+                to={`/players/${encodeURIComponent(m.awards.playerOfTheMatch.name)}`}
+                className="block text-sm font-extrabold text-white hover:text-amber-300 transition truncate"
+              >
+                {m.awards.playerOfTheMatch.name}
+              </Link>
+              <div className="text-xs text-slate-300">
+                {m.awards.playerOfTheMatch.teamShortName} • {m.awards.playerOfTheMatch.reason}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-navy-900/75 border border-white/10 p-3.5 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-electric-400">
+                Best Batter
+              </div>
+              <Link
+                to={`/players/${encodeURIComponent(m.awards.bestBatter.name)}`}
+                className="block text-sm font-extrabold text-white hover:text-electric-400 transition truncate"
+              >
+                {m.awards.bestBatter.name}
+              </Link>
+              <div className="text-xs text-slate-300 font-mono">
+                {m.awards.bestBatter.runs} ({m.awards.bestBatter.balls}b) • SR {m.awards.bestBatter.strikeRate}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-navy-900/75 border border-white/10 p-3.5 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-sky-400">
+                Best Bowler
+              </div>
+              <Link
+                to={`/players/${encodeURIComponent(m.awards.bestBowler.name)}`}
+                className="block text-sm font-extrabold text-white hover:text-sky-400 transition truncate"
+              >
+                {m.awards.bestBowler.name}
+              </Link>
+              <div className="text-xs text-slate-300 font-mono">
+                {m.awards.bestBowler.wickets}/{m.awards.bestBowler.runs} ({m.awards.bestBowler.overs} ov) • Econ {m.awards.bestBowler.economy}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-navy-900/75 border border-white/10 p-3.5 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-400">
+                Most Sixes
+              </div>
+              <Link
+                to={`/players/${encodeURIComponent(m.awards.mostSixes.name)}`}
+                className="block text-sm font-extrabold text-white hover:text-rose-400 transition truncate"
+              >
+                {m.awards.mostSixes.name}
+              </Link>
+              <div className="text-xs text-slate-300 font-mono">
+                {m.awards.mostSixes.sixes} sixes • {m.awards.mostSixes.runs} runs
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-navy-900/75 border border-white/10 p-3.5 space-y-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                Super Striker
+              </div>
+              <Link
+                to={`/players/${encodeURIComponent(m.awards.superStriker.name)}`}
+                className="block text-sm font-extrabold text-white hover:text-emerald-400 transition truncate"
+              >
+                {m.awards.superStriker.name}
+              </Link>
+              <div className="text-xs text-slate-300 font-mono">
+                SR {m.awards.superStriker.strikeRate} ({m.awards.superStriker.runs} off {m.awards.superStriker.balls}b)
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Match Statistics Summary (Completed Matches) */}
+      {m.category === 'completed' && m.matchStats && (
+        <div className="glass-card rounded-2xl p-5 space-y-4">
+          <h2 className="text-base font-bold text-white flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-electric-400" />
+            Match Statistics
+          </h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Total Runs', value: String(m.matchStats.totalRuns) },
+              { label: 'Total Wickets', value: String(m.matchStats.totalWickets) },
+              { label: 'Total Fours', value: String(m.matchStats.totalFours) },
+              { label: 'Total Sixes', value: String(m.matchStats.totalSixes) },
+              { label: 'Total Extras', value: String(m.matchStats.totalExtras) },
+              {
+                label: 'Run Rate (Inn 1 / 2)',
+                value: `${m.matchStats.innings1RunRate} / ${m.matchStats.innings2RunRate}`,
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-xl bg-navy-900/70 border border-white/5 p-3 text-center"
+              >
+                <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                  {stat.label}
+                </div>
+                <div className="text-lg font-extrabold font-mono text-white mt-1">
+                  {stat.value}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Full Scorecard for Completed Matches */}
       {m.category === 'completed' && m.scorecard && activeInnings && (
         <div className="glass-card rounded-2xl p-5 space-y-5">
@@ -177,7 +298,12 @@ export const MatchDetailPage: React.FC = () => {
                   return (
                     <tr key={b.name} className="text-slate-100">
                       <td className="py-2.5">
-                        <div className="font-semibold">{b.name}</div>
+                        <Link
+                          to={`/players/${encodeURIComponent(b.name)}`}
+                          className="font-semibold hover:text-electric-400 transition"
+                        >
+                          {b.name}
+                        </Link>
                         <div className="text-[11px] text-slate-400">
                           {b.out ? b.dismissalText || 'out' : 'not out'}
                         </div>
@@ -245,7 +371,14 @@ export const MatchDetailPage: React.FC = () => {
                     bw.legalBalls > 0 ? (bw.runs / (bw.legalBalls / 6)).toFixed(2) : '0.00';
                   return (
                     <tr key={bw.name} className="text-slate-100">
-                      <td className="py-2 font-semibold">{bw.name}</td>
+                      <td className="py-2 font-semibold">
+                        <Link
+                          to={`/players/${encodeURIComponent(bw.name)}`}
+                          className="hover:text-electric-400 transition"
+                        >
+                          {bw.name}
+                        </Link>
+                      </td>
                       <td className="py-2 text-right font-mono">
                         {formatOversDisplay(bw.legalBalls)}
                       </td>
@@ -339,9 +472,12 @@ export const MatchDetailPage: React.FC = () => {
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="font-mono text-xs text-slate-500 w-5">{idx + 1}.</span>
-                    <span className="text-sm font-semibold text-white truncate">
+                    <Link
+                      to={`/players/${encodeURIComponent(player.name)}`}
+                      className="text-sm font-semibold text-white hover:text-electric-400 transition truncate"
+                    >
                       {player.name}
-                    </span>
+                    </Link>
                   </div>
                   <span className="text-[11px] font-medium text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-md shrink-0 ml-2">
                     {player.role}

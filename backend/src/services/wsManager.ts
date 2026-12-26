@@ -43,7 +43,7 @@ class WsManager {
   public init(server: HttpServer): void {
     if (this.wss) return;
 
-    this.wss = new WebSocketServer({ server, path: '/ws' });
+    this.wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 
     this.wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
       void this.handleConnection(ws, req);

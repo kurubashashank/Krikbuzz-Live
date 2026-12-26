@@ -36,6 +36,22 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
   return (
     <div className="min-h-screen bg-transparent text-slate-50 flex flex-col lg:flex-row relative z-10">
+      {/* Full-Website Ambient Stadium Background */}
+      <div aria-hidden="true" className="fixed inset-0 -z-10 pointer-events-none overflow-hidden bg-navy-950">
+        <img
+          src="/stadium-bg.jpg"
+          alt=""
+          className="w-full h-full object-cover object-center opacity-25 brightness-[0.65] saturate-[0.85] scale-105"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(6,10,23,0.68) 0%, rgba(6,10,23,0.86) 42%, rgba(6,10,23,0.94) 100%)',
+          }}
+        />
+      </div>
+
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 glass-panel border-r border-white/10 px-4 py-5 z-30">
         <Link to="/" className="mb-6 px-2">

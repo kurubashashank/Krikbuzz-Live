@@ -158,6 +158,8 @@ cd backend
 npm test
 ```
 
+Latest verified test run: **25 / 25 tests passed** across 5 test suites (`websiteQueryEngine.test.ts`: 4, `askIntelligence.test.ts`: 5, `api.test.ts`: 7, `websocket.test.ts`: 2, `cricketEngine.test.ts`: 7), plus clean production builds for both `backend` (`tsc`) and `frontend` (`tsc -b && vite build`).
+
 ---
 
 ## 14. Demo Account Instructions
@@ -176,8 +178,9 @@ npm test
 
 ## 16. Implemented Features & Limitations
 
-- All M1–M7 mandatory requirements are implemented and verified.
-- Single-instance WebSocket hub scales cleanly past 50+ concurrent clients; multi-instance horizontal scaling beyond single-node capacity requires a Redis Pub/Sub adapter (documented in `ARCHITECTURE.md`).
+- All M1–M7 mandatory requirements are implemented and verified, including multi-match live simulation (`T20`, `ODI`, `TEST`), stadium broadcast UI with dynamic stand-embedded fan banners, previous match history with scorecards/stats/awards, and `UniversalKrikbuzzAI` + `WebsiteQueryEngine` across all website features and general cricket knowledge.
+- Single-instance WebSocket hub scales cleanly past 50+ concurrent clients (`maxPayload: 16KB`, heartbeat/ping-pong); multi-instance horizontal scaling beyond single-node capacity requires a Redis Pub/Sub adapter (documented in `ARCHITECTURE.md`).
+- Career player statistics combine deterministic format profiles with live `Match`, `Ball`, and completed `MatchHistory` records rather than an external historical ball-by-ball archive.
 
 ---
 

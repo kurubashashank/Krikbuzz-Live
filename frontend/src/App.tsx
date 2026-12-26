@@ -21,6 +21,8 @@ import { ProfilePage } from './pages/ProfilePage';
 import { MatchDetailPage } from './pages/MatchDetailPage';
 import { SeriesPage } from './pages/SeriesPage';
 import { SeriesDetailPage } from './pages/SeriesDetailPage';
+import { PlayersPage } from './pages/PlayersPage';
+import { PlayerDetailPage } from './pages/PlayerDetailPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -135,6 +137,8 @@ export const App: React.FC = () => {
             <Route path="/leaderboard" element={<LeaderboardPage />} />
             <Route path="/series" element={<SeriesPage />} />
             <Route path="/series/:seriesId" element={<SeriesDetailPage />} />
+            <Route path="/players" element={<PlayersPage />} />
+            <Route path="/players/:playerName" element={<PlayerDetailPage />} />
             <Route path="/chat" element={<FanChatPage />} />
             <Route path="/ask" element={<AskMatchPage />} />
             <Route path="/auth" element={<AuthPage />} />

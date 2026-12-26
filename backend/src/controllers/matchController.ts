@@ -5,7 +5,15 @@ import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
 import { calculateRequiredRunRate, calculateRunRate, formatOvers } from '../services/cricketEngine';
 import { buildFreshMatchState } from '../services/matchSeed';
+import {
+  getAllPlayerProfiles,
+  getFormatLeaders,
+  getPlayerProfileByName,
+  StatsFormat,
+} from '../services/playerStatsService';
+import { computeMatchAwardsAndStats } from '../services/matchAwardsService';
 import { simulatorService } from '../services/simulatorService';
+import { getFormatStandingsData, getSeriesCatalogData } from '../services/standingsAndSeriesService';
 import { wsManager } from '../services/wsManager';
 import { NotFoundError, ValidationError } from '../utils/errors';
 
@@ -30,10 +38,23 @@ export async function getMatchHistory(
   next: NextFunction
 ): Promise<void> {
   try {
-    const [upcoming, completed] = await Promise.all([
-      MatchHistory.find({ category: 'upcoming' }).sort({ scheduledAt: 1 }).limit(10).lean(),
-      MatchHistory.find({ category: 'completed' }).sort({ scheduledAt: -1 }).limit(15).lean(),
+    const [upcoming, seededCompleted, cycleCompleted] = await Promise.all([
+      MatchHistory.find({ category: 'upcoming' }).sort({ scheduledAt: 1 }).limit(25).lean(),
+      MatchHistory.find({ category: 'completed', cycleNumber: { $exists: false } })
+        .sort({ scheduledAt: -1 })
+        .lean(),
+      MatchHistory.find({ category: 'completed', cycleNumber: { $exists: true } })
+        .sort({ scheduledAt: -1 })
+        .limit(40)
+        .lean(),
     ]);
+    const completedRaw = [...seededCompleted, ...cycleCompleted].sort(
+      (a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
+    );
+    const completed = completedRaw.map((m) => ({
+      ...m,
+      ...computeMatchAwardsAndStats(m.scorecard, m.playerOfTheMatch),
+    }));
     res.status(200).json({ upcoming, completed });
   } catch (err) {
     next(err);
@@ -51,7 +72,11 @@ export async function getMatchHistoryDetail(
     if (!match) {
       throw new NotFoundError('Match details not found');
     }
-    res.status(200).json({ match });
+    const enriched =
+      match.category === 'completed'
+        ? { ...match, ...computeMatchAwardsAndStats(match.scorecard, match.playerOfTheMatch) }
+        : match;
+    res.status(200).json({ match: enriched });
   } catch (err) {
     next(err);
   }
@@ -102,27 +127,8 @@ export async function getFormatStandings(
   next: NextFunction
 ): Promise<void> {
   try {
-    const completed = await MatchHistory.find({ category: 'completed' }).lean();
-    const baseTables = buildBaseStandings();
-
-    // Reflect live completed cycle counts in T20 standings
-    for (const item of completed) {
-      if ((item.format || 'T20') !== 'T20') continue;
-      const winner = baseTables.T20.find((t) =>
-        item.resultText.toLowerCase().includes(t.team.toLowerCase())
-      );
-      if (winner && item.cycleNumber) {
-        winner.played += 1;
-        winner.won += 1;
-        winner.points += 2;
-      }
-    }
-
-    baseTables.T20.sort((a, b) => b.points - a.points);
-    baseTables.ODI.sort((a, b) => b.points - a.points);
-    baseTables.TEST.sort((a, b) => b.points - a.points);
-
-    res.status(200).json({ standings: baseTables });
+    const standings = await getFormatStandingsData();
+    res.status(200).json({ standings });
   } catch (err) {
     next(err);
   }
@@ -502,6 +508,61 @@ export async function simulateMatch(req: Request, res: Response, next: NextFunct
       status: 'ticked',
       ball: ball ? ball.toObject() : null,
     });
+  } catch (err) {
+    next(err);
+  }
+}
+
+function parseStatsFormat(raw: unknown): StatsFormat {
+  const upper = typeof raw === 'string' ? raw.toUpperCase() : 'ALL';
+  if (upper === 'T20' || upper === 'ODI' || upper === 'TEST') return upper;
+  return 'ALL';
+}
+
+export async function listPlayers(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const format = parseStatsFormat(req.query.format);
+    const team = typeof req.query.team === 'string' ? req.query.team.toUpperCase() : 'ALL';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim().toLowerCase() : '';
+
+    let players = await getAllPlayerProfiles();
+    if (team !== 'ALL') {
+      players = players.filter((p) => p.teamShortName === team);
+    }
+    if (search) {
+      players = players.filter(
+        (p) =>
+          p.name.toLowerCase().includes(search) ||
+          p.teamName.toLowerCase().includes(search) ||
+          p.role.toLowerCase().includes(search)
+      );
+    }
+
+    players.sort((a, b) => b.stats[format].runs - a.stats[format].runs);
+    res.status(200).json({ format, players });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getPlayerLeaders(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const format = parseStatsFormat(req.query.format);
+    const leaders = await getFormatLeaders(format);
+    res.status(200).json(leaders);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getPlayerDetail(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const playerName = String(req.params.playerName || '');
+    const player = await getPlayerProfileByName(playerName);
+    if (!player) {
+      throw new NotFoundError('Player not found');
+    }
+    res.status(200).json({ player });
   } catch (err) {
     next(err);
   }

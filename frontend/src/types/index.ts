@@ -241,7 +241,129 @@ export interface MatchHistoryItem {
     innings1: InningsScorecard;
     innings2: InningsScorecard;
   };
+  awards?: {
+    playerOfTheMatch: { name: string; teamShortName: string; reason: string };
+    bestBatter: {
+      name: string;
+      teamShortName: string;
+      runs: number;
+      balls: number;
+      fours: number;
+      sixes: number;
+      strikeRate: number;
+    };
+    bestBowler: {
+      name: string;
+      teamShortName: string;
+      wickets: number;
+      runs: number;
+      overs: string;
+      economy: number;
+    };
+    mostSixes: { name: string; teamShortName: string; sixes: number; runs: number };
+    superStriker: { name: string; teamShortName: string; strikeRate: number; runs: number; balls: number };
+  };
+  matchStats?: {
+    totalRuns: number;
+    totalWickets: number;
+    totalFours: number;
+    totalSixes: number;
+    totalExtras: number;
+    innings1RunRate: number;
+    innings2RunRate: number;
+  };
   resultText: string;
   scheduledAt: string;
   cycleNumber?: number;
+}
+
+export type StatsFormat = 'ALL' | 'T20' | 'ODI' | 'TEST';
+
+export interface PlayerFormatStatLine {
+  format: StatsFormat;
+  matches: number;
+  innings: number;
+  runs: number;
+  ballsFaced: number;
+  highestScore: number;
+  highestNotOut: boolean;
+  battingAvg: number;
+  strikeRate: number;
+  fifties: number;
+  hundreds: number;
+  fours: number;
+  sixes: number;
+  overs: number;
+  wickets: number;
+  runsConceded: number;
+  bowlingAvg: number;
+  economy: number;
+  bestBowlingWickets: number;
+  bestBowlingRuns: number;
+  bestBowling: string;
+  threeWickets: number;
+  fiveWickets: number;
+  catches: number;
+  stumpings: number;
+}
+
+export interface PlayerLivePerformance {
+  matchId: string;
+  matchTitle: string;
+  format: MatchFormat;
+  runs: number;
+  balls: number;
+  fours: number;
+  sixes: number;
+  out: boolean;
+  wickets: number;
+  oversBowled: string;
+  runsConceded: number;
+}
+
+export interface PlayerProfile {
+  name: string;
+  slug: string;
+  teamShortName: string;
+  teamName: string;
+  teamColor: string;
+  role: string;
+  jerseyNumber: number;
+  nationality: string;
+  age: number;
+  battingStyle: string;
+  bowlingStyle: string;
+  debutYear: number;
+  bio: string;
+  stats: {
+    ALL: PlayerFormatStatLine;
+    T20: PlayerFormatStatLine;
+    ODI: PlayerFormatStatLine;
+    TEST: PlayerFormatStatLine;
+  };
+  livePerformances: PlayerLivePerformance[];
+}
+
+export interface PlayerLeaderItem {
+  name: string;
+  teamShortName: string;
+  teamName: string;
+  teamColor: string;
+  role: string;
+  value: string;
+  numericValue: number;
+  subLabel: string;
+}
+
+export interface FormatLeadersResponse {
+  format: StatsFormat;
+  mostRuns: PlayerLeaderItem[];
+  highestScore: PlayerLeaderItem[];
+  mostWickets: PlayerLeaderItem[];
+  bestBowling: PlayerLeaderItem[];
+  mostSixes: PlayerLeaderItem[];
+  bestStrikeRate: PlayerLeaderItem[];
+  bestEconomy: PlayerLeaderItem[];
+  mostHundreds: PlayerLeaderItem[];
+  mostCatches: PlayerLeaderItem[];
 }
