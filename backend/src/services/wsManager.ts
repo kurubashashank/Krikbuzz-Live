@@ -222,6 +222,17 @@ class WsManager {
     }
   }
 
+  public broadcastGlobal(event: Record<string, unknown>): void {
+    const serialized = JSON.stringify(event);
+    for (const clients of this.rooms.values()) {
+      for (const client of clients) {
+        if (client.ws.readyState === WebSocket.OPEN) {
+          client.ws.send(serialized);
+        }
+      }
+    }
+  }
+
   public getConnectedCount(matchId?: string): number {
     if (matchId) {
       return this.rooms.get(matchId)?.size || 0;

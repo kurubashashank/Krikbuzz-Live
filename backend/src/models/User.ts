@@ -7,6 +7,8 @@ export interface IUser extends Document {
   email: string;
   passwordHash: string;
   role: UserRole;
+  disabled: boolean;
+  chatMutedUntil: Date | null;
   createdAt: Date;
 }
 
@@ -34,6 +36,14 @@ const UserSchema = new Schema<IUser>(
       type: String,
       enum: ['fan', 'admin'],
       default: 'fan',
+    },
+    disabled: {
+      type: Boolean,
+      default: false,
+    },
+    chatMutedUntil: {
+      type: Date,
+      default: null,
     },
     createdAt: {
       type: Date,

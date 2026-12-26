@@ -3,6 +3,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env';
 import { errorHandler } from './middleware/errorHandler';
+import adminRoutes from './routes/adminRoutes';
 import authRoutes from './routes/authRoutes';
 import matchRoutes from './routes/matchRoutes';
 
@@ -37,6 +38,7 @@ export function createApp(): express.Application {
 
   app.use('/api/auth', authRoutes);
   app.use('/api/matches', matchRoutes);
+  app.use('/api/admin', adminRoutes);
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'Route not found', code: 'NOT_FOUND' });

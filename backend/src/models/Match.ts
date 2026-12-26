@@ -57,13 +57,24 @@ export interface IMatch extends Document {
   totalOvers: number;
   maxInnings: number;
   venue: string;
+  city?: string;
+  scheduledAt?: Date;
+  tossWinner?: string;
+  tossDecision?: 'bat' | 'bowl' | '';
+  umpires?: string[];
+  matchReferee?: string;
+  playerOfTheMatch?: string;
+  statusBanner?: string | null;
+  featured?: boolean;
+  isDeleted?: boolean;
+  deletedAt?: Date | null;
   day?: number;
   session?: string;
   teams: ITeamInfo[];
   innings: number;
   battingTeamIndex: 0 | 1;
   bowlingTeamIndex: 0 | 1;
-  status: 'live' | 'innings_break' | 'completed';
+  status: 'upcoming' | 'live' | 'innings_break' | 'completed' | 'abandoned';
   currentScore: number;
   currentWickets: number;
   legalBalls: number;
@@ -131,6 +142,17 @@ const MatchSchema = new Schema<IMatch>(
     totalOvers: { type: Number, default: 20 },
     maxInnings: { type: Number, default: 2 },
     venue: { type: String, default: 'M. Chinnaswamy Stadium, Bengaluru' },
+    city: { type: String, default: '' },
+    scheduledAt: { type: Date, default: null },
+    tossWinner: { type: String, default: '' },
+    tossDecision: { type: String, enum: ['bat', 'bowl', ''], default: '' },
+    umpires: { type: [String], default: [] },
+    matchReferee: { type: String, default: '' },
+    playerOfTheMatch: { type: String, default: '' },
+    statusBanner: { type: String, default: null },
+    featured: { type: Boolean, default: false },
+    isDeleted: { type: Boolean, default: false },
+    deletedAt: { type: Date, default: null },
     day: { type: Number },
     session: { type: String },
     teams: [
@@ -147,7 +169,7 @@ const MatchSchema = new Schema<IMatch>(
     bowlingTeamIndex: { type: Number, enum: [0, 1], default: 1 },
     status: {
       type: String,
-      enum: ['live', 'innings_break', 'completed'],
+      enum: ['upcoming', 'live', 'innings_break', 'completed', 'abandoned'],
       default: 'live',
     },
     currentScore: { type: Number, default: 0 },

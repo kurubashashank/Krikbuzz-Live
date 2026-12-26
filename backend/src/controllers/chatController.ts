@@ -1,11 +1,13 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { AuthenticatedRequest } from '../middleware/auth';
+import { getOrCreateAppSettings } from '../models/AppSettings';
 import { ChatMessage } from '../models/ChatMessage';
 import { Match } from '../models/Match';
+import { User } from '../models/User';
 import { moderateChatMessage } from '../services/aiService';
 import { wsManager } from '../services/wsManager';
-import { NotFoundError, RateLimitError, UnprocessableEntityError } from '../utils/errors';
+import { ForbiddenError, NotFoundError, RateLimitError, UnprocessableEntityError } from '../utils/errors';
 
 // Sliding window rate limiter: max 5 messages per user in any 10-second window
 const userMessageTimestamps = new Map<string, number[]>();
@@ -16,14 +18,14 @@ export function clearChatRateLimits(): void {
   userMessageTimestamps.clear();
 }
 
-function checkRateLimit(userId: string): void {
+function checkRateLimit(userId: string, maxRequests = RATE_LIMIT_MAX): void {
   const now = Date.now();
   const timestamps = userMessageTimestamps.get(userId) || [];
   const recent = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
 
-  if (recent.length >= RATE_LIMIT_MAX) {
+  if (recent.length >= maxRequests) {
     userMessageTimestamps.set(userId, recent);
-    throw new RateLimitError('Rate limit exceeded: maximum 5 messages per 10 seconds');
+    throw new RateLimitError(`Rate limit exceeded: maximum ${maxRequests} messages per 10 seconds`);
   }
 
   recent.push(now);
@@ -58,12 +60,31 @@ export async function postChatMessage(
     }
 
     const user = req.user!;
-    checkRateLimit(user._id);
+    const [dbUser, settings] = await Promise.all([
+      User.findById(user._id).select('disabled chatMutedUntil').lean(),
+      getOrCreateAppSettings(),
+    ]);
+    if (dbUser?.disabled) {
+      throw new ForbiddenError('Account is disabled');
+    }
+    if (dbUser?.chatMutedUntil && new Date(dbUser.chatMutedUntil).getTime() > Date.now()) {
+      throw new ForbiddenError('You are temporarily muted from fan chat');
+    }
+
+    checkRateLimit(user._id, settings.chatRateLimitMax || RATE_LIMIT_MAX);
 
     const { text } = req.body as z.infer<typeof chatSchema>;
     const sanitized = sanitizeText(text);
     if (!sanitized) {
       throw new UnprocessableEntityError('Message cannot be empty after sanitization');
+    }
+
+    if (settings.blockedWords.length > 0) {
+      const lowerText = sanitized.toLowerCase();
+      const matchedWord = settings.blockedWords.find((w) => w && lowerText.includes(w.toLowerCase()));
+      if (matchedWord) {
+        throw new UnprocessableEntityError('Message contains a blocked word');
+      }
     }
 
     const moderation = await moderateChatMessage(sanitized);

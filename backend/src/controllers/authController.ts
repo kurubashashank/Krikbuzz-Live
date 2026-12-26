@@ -66,6 +66,10 @@ export async function login(req: Request, res: Response, next: NextFunction): Pr
       throw new UnauthorizedError('Invalid email or password');
     }
 
+    if (user.disabled) {
+      throw new UnauthorizedError('This account has been disabled by an administrator');
+    }
+
     const authUser = {
       _id: user._id.toString(),
       name: user.name,

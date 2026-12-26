@@ -1,4 +1,5 @@
 import { env } from '../config/env';
+import { getOrCreateAppSettings } from '../models/AppSettings';
 import { Ball, IBall } from '../models/Ball';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
@@ -21,22 +22,38 @@ class SimulatorService {
   private timer: NodeJS.Timeout | null = null;
   private tickingMatches = new Set<string>();
   private started = false;
+  private intervalMs = Math.max(1000, env.SIMULATOR_INTERVAL_MS);
 
   public start(): void {
     if (this.started) return;
     this.started = true;
 
-    const intervalMs = Math.max(1000, env.SIMULATOR_INTERVAL_MS);
     this.timer = setInterval(() => {
       void this.tickAllLiveMatches();
-    }, intervalMs);
+    }, this.intervalMs);
 
-    logger.info('Automatic ball simulator started', { intervalMs });
+    logger.info('Automatic ball simulator started', { intervalMs: this.intervalMs });
+  }
+
+  public getIntervalMs(): number {
+    return this.intervalMs;
+  }
+
+  public setIntervalMs(newMs: number): void {
+    const clamped = Math.min(30000, Math.max(1000, Math.round(newMs)));
+    this.intervalMs = clamped;
+    if (this.started) {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = setInterval(() => {
+        void this.tickAllLiveMatches();
+      }, this.intervalMs);
+      logger.info('Simulator interval updated', { intervalMs: this.intervalMs });
+    }
   }
 
   private async tickAllLiveMatches(): Promise<void> {
     try {
-      const matches = await Match.find({}, { matchId: 1 }).lean();
+      const matches = await Match.find({ isDeleted: { $ne: true }, status: { $in: ['live', 'innings_break', 'completed'] } }, { matchId: 1 }).lean();
       await Promise.all(matches.map((m) => this.tick(m.matchId)));
     } catch (err) {
       logger.error('tickAllLiveMatches error', {
@@ -511,12 +528,91 @@ class SimulatorService {
     }
   }
 
+  public async resetMatch(matchId: string): Promise<void> {
+    const match = await Match.findOne({ matchId });
+    if (!match) return;
+    const fresh = buildFreshMatchState(matchId, match.lastSeq, match.cycleNumber + 1, {
+      format: match.format,
+      matchCategory: match.matchCategory,
+      totalOvers: match.totalOvers,
+      maxInnings: match.maxInnings,
+      venue: match.venue,
+      day: match.day,
+      session: match.session,
+      team1Key: match.teams[0]?.shortName,
+      team2Key: match.teams[1]?.shortName,
+    });
+    await Match.updateOne({ matchId }, { $set: fresh });
+    await Ball.deleteMany({ matchId });
+    wsManager.broadcastEvent(matchId, { type: 'match_reset', cycleNumber: match.cycleNumber + 1 });
+  }
+
+  public async undoLastBall(matchId: string): Promise<boolean> {
+    const match = await Match.findOne({ matchId });
+    if (!match) return false;
+    const lastBall = await Ball.findOne({ matchId, innings: match.innings }).sort({ seq: -1 });
+    if (!lastBall) return false;
+
+    await Ball.deleteOne({ _id: lastBall._id });
+    match.currentScore = Math.max(0, match.currentScore - lastBall.runs);
+    if (lastBall.isLegal) {
+      match.legalBalls = Math.max(0, match.legalBalls - 1);
+      match.currentOver = Math.floor(match.legalBalls / 6);
+    }
+    if (lastBall.extraType === 'wide') match.extras.wides = Math.max(0, match.extras.wides - lastBall.extras);
+    if (lastBall.extraType === 'no_ball') match.extras.noBalls = Math.max(0, match.extras.noBalls - lastBall.extras);
+    if (lastBall.extraType === 'bye') match.extras.byes = Math.max(0, match.extras.byes - lastBall.extras);
+    if (lastBall.extraType === 'leg_bye') match.extras.legByes = Math.max(0, match.extras.legByes - lastBall.extras);
+    match.extras.total = Math.max(0, match.extras.total - lastBall.extras);
+
+    const batStat = match.batsmanStats.find((b) => b.name === lastBall.batsman);
+    if (batStat) {
+      if (lastBall.extraType !== 'wide') batStat.balls = Math.max(0, batStat.balls - 1);
+      batStat.runs = Math.max(0, batStat.runs - lastBall.batRuns);
+      if (lastBall.batRuns === 4) batStat.fours = Math.max(0, batStat.fours - 1);
+      if (lastBall.batRuns === 6) batStat.sixes = Math.max(0, batStat.sixes - 1);
+      if (lastBall.wicket) {
+        batStat.out = false;
+        batStat.dismissalText = '';
+      }
+    }
+
+    const bowlStat = match.bowlerStats.find((b) => b.name === lastBall.bowler);
+    if (bowlStat) {
+      if (lastBall.isLegal) bowlStat.legalBalls = Math.max(0, bowlStat.legalBalls - 1);
+      if (lastBall.extraType !== 'bye' && lastBall.extraType !== 'leg_bye') {
+        bowlStat.runs = Math.max(0, bowlStat.runs - lastBall.runs);
+      }
+      if (lastBall.wicket && lastBall.wicketType !== 'run_out') {
+        bowlStat.wickets = Math.max(0, bowlStat.wickets - 1);
+      }
+    }
+
+    if (lastBall.wicket) {
+      match.currentWickets = Math.max(0, match.currentWickets - 1);
+      match.fallOfWickets = match.fallOfWickets.slice(0, -1);
+      match.striker = lastBall.batsman;
+    }
+
+    match.recentBalls = match.recentBalls.filter((b) => b.seq !== lastBall.seq);
+    if (match.status === 'completed' || match.status === 'innings_break') {
+      match.status = 'live';
+      match.resultText = null;
+    }
+    await match.save();
+    wsManager.broadcastEvent(matchId, { type: 'match_update', data: match.toObject() });
+    return true;
+  }
+
   private async enrichBallCommentary(
     matchId: string,
     ballId: string,
     ball: IBall
   ): Promise<void> {
     try {
+      const settings = await getOrCreateAppSettings();
+      if (!settings.aiCommentaryEnabled) return;
+
       const aiCommentary = await generateBallCommentary({
         innings: ball.innings,
         over: ball.over,

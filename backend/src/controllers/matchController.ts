@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
+import { getOrCreateAppSettings } from '../models/AppSettings';
 import { Ball } from '../models/Ball';
 import { Match } from '../models/Match';
 import { MatchHistory } from '../models/MatchHistory';
@@ -17,9 +18,29 @@ import { getFormatStandingsData, getSeriesCatalogData } from '../services/standi
 import { wsManager } from '../services/wsManager';
 import { NotFoundError, ValidationError } from '../utils/errors';
 
+export async function getPublicConfig(
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const settings = await getOrCreateAppSettings();
+    res.status(200).json({
+      announcementBanner: settings.announcementBanner,
+      maintenanceBanner: settings.maintenanceBanner,
+      featuredMatchId: settings.featuredMatchId,
+      aiCommentaryEnabled: settings.aiCommentaryEnabled,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function listMatches(_req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const matches = await Match.find().sort({ createdAt: 1 }).lean();
+    const matches = await Match.find({ isDeleted: { $ne: true } })
+      .sort({ featured: -1, createdAt: 1 })
+      .lean();
     const enriched = matches.map((m) => ({
       ...m,
       overs: formatOvers(m.legalBalls),

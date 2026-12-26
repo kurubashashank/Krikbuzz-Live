@@ -8,6 +8,7 @@ import {
   getMatchHistoryDetail,
   getPlayerDetail,
   getPlayerLeaders,
+  getPublicConfig,
   getSeriesDetail,
   getSeriesList,
   listMatches,
@@ -33,6 +34,7 @@ const askRateLimiter = createIpRateLimiter({
 });
 
 router.get('/', listMatches);
+router.get('/config', getPublicConfig);
 router.get('/standings', getFormatStandings);
 router.get('/players/leaders', getPlayerLeaders);
 router.get('/players/:playerName', getPlayerDetail);
