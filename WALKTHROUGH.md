@@ -75,8 +75,19 @@ This guide explains the exact implementation in the codebase for a 20-minute tec
 - At 100,000 concurrent fans, a single process hits file-descriptor, CPU serialization, and memory limits.
 - Scaling requires: (1) multiple WS gateway instances coordinated via **Redis Pub/Sub**, (2) a single-leader **simulator worker** with a distributed lock, (3) **Redis-backed rate limiting**, and (4) **MongoDB read replicas** with short-TTL caching for `/api/matches` and `/balls`.
 
-### 13. Admin CMS, Bonus Features & Optional Redis Adapter
-- **Admin CMS (`/admin` & `/api/admin/*`):** Protected server-side by `requireAuth` + `requireAdmin`. Every admin mutation (match CRUD, soft-delete/restore, live force-outcome/undo, team/player/series/standings edits, chat moderation, user disable/role changes, announcements, settings) writes to `AdminAuditLog` and broadcasts live updates via `wsManager`. The `demo` match is protected from deletion and permanent stop.
-- **AI Innings Summary (`GET /api/matches/:id/innings-summary`):** Computes Top Scorer, Best Bowler, and Turning Point deterministically from stored `Match`/`Ball` records and formats a concise summary with Groq/Gemini + deterministic fallback.
-- **Voice Ask & PWA & Wicket Push:** `voice.ts` wraps Web Speech API STT/TTS; `manifest.json` + `sw.js` cache the app shell and last known match/scorecard for offline reloads; `pushService.ts` sends Web Push notifications on wickets when VAPID keys are configured (with in-app `Notification` fallback when omitted).
-- **Optional Redis Adapter (`REDIS_URL` + `SIMULATOR_ENABLED`):** Implemented in `wsManager.ts` using `ioredis` pub/sub when `REDIS_URL` is provided, leaving single-instance mode untouched when unset.
+### 13. Admin CMS, Bonus Features & Optional Redis Adapter (2-Line Walkthrough Answers)
+
+- **Admin CMS (`/admin` & `/api/admin/*`) — CRUD, Audit Log & Demo Protection:**
+  Every `/api/admin/*` route is enforced server-side with `requireAuth` and `requireAdmin` (`403` for fans), and every mutation writes a before/after entry to `AdminAuditLog`. The permanent `demo` match is explicitly guarded on the server against soft-deletion or permanent stopping (`400` error), while other matches can be created, edited, soft-deleted to Trash, restored, or controlled live via WebSockets.
+- **G2 AI Innings Summary (`GET /api/matches/:id/innings-summary`):**
+  Computes the 3 highlights (Top Scorer, Best Bowler, Turning Point) deterministically from stored `Match` and `Ball` records in MongoDB, then uses Groq/Gemini (with deterministic fallback) to format a concise summary without ever blocking the live ball stream or inventing stats.
+- **Voice Ask-the-Match:**
+  Uses the browser Web Speech API (`SpeechRecognition`) to transcribe spoken questions and auto-submit them to `POST /api/matches/:id/ask`, paired with `speechSynthesis` to read verified answers aloud and graceful fallback to text input if unsupported or denied.
+- **PWA Offline Scorecard:**
+  `manifest.json` (192/512 PNG icons, `standalone`) and a versioned service worker (`sw.js` with `skipWaiting` + `clients.claim`) cache the app shell and use network-first caching on `GET /api/matches` so offline reloads show the last known scorecard with an offline banner, while never caching auth or POST requests.
+- **Wicket Push & In-App Notifications:**
+  Permission is requested strictly on user opt-in (clicking "Notify me on wickets" or toggling preferences in `/profile`), with real VAPID Web Push (`POST /api/push/subscribe`) as priority for wickets when VAPID keys are set, and automatic fallback to in-app header bell + browser `Notification` alerts for wickets, match events, prediction scores, and announcements.
+- **G1 Redis Pub/Sub Scaling (Honest Status):**
+  The Redis Pub/Sub WebSocket adapter (`ioredis` in `wsManager.ts`) and `SIMULATOR_ENABLED` leader flag are implemented and ready, while the current live Render deployment runs as a **single instance** (`REDIS_URL` unset). To scale to 2+ instances, we set `REDIS_URL` on all nodes so broadcasts fan out via Redis Pub/Sub to each node's local sockets, and set `SIMULATOR_ENABLED=true` on only one leader node so balls never duplicate.
+- **Admin Security:**
+  Admin role checks run on the backend middleware (`requireAdmin`), `ADMIN_PASSWORD` from environment variables overrides any seeded password at startup, and seeded `admin@krikbuzz.live` / `demo@krikbuzz.live` accounts cannot be disabled or role-toggled via the admin API.

@@ -188,10 +188,14 @@ Latest verified test run: **34 / 34 tests passed** across 7 test suites (`websit
   - **Password:** `demo1234`
   - **Role:** `fan` (can lock over predictions and post in fan chat; no admin simulator access).
 - **Fan Account (Manual Signup):** Register a new fan account directly on `/auth` (or via `POST /api/auth/signup`) with any name, email, and password.
-- **Admin Account (Simulator Controls):** Seeded automatically at backend startup from `ADMIN_EMAIL` and `ADMIN_PASSWORD` (default seed email: `admin@krikbuzz.live`; set your evaluator password via `ADMIN_PASSWORD` in `.env` or `AdminPassword123!` in `npm run dev:local` in-memory mode).
-
-- **Fan Account:** Sign up directly on `/auth` or via `POST /api/auth/signup`.
-- **Admin Account:** Configured via `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables and seeded automatically at backend startup.
+- **Admin Account (Simulator & CMS Controls):**
+  - Seeded automatically at backend startup from `ADMIN_EMAIL` (`admin@krikbuzz.live`) and `ADMIN_PASSWORD`.
+  - **How to Set a Strong `ADMIN_PASSWORD` on Render:**
+    1. Open your Render Dashboard -> select the `krikbuzz-live` backend Web Service -> **Environment** tab.
+    2. Set `ADMIN_PASSWORD` to a strong unique password (20+ chars) and click **Save Changes** (or **Save, rebuild, and deploy**).
+    3. On startup, `ensureDefaultAdmin()` syncs `ADMIN_PASSWORD` directly into MongoDB, overriding any previous/default password.
+    4. Verify live: confirm the old password fails with `401 Invalid email or password` at `/auth`, and the new `ADMIN_PASSWORD` succeeds and unlocks `/admin`.
+    5. Only after confirming in Render, update any evaluator test notes if needed.
 
 ---
 
@@ -215,7 +219,7 @@ The `/admin` Match Centre CMS is strictly protected server-side (`requireAuth` +
 | **Voice Ask-the-Match** | **Live** | Open the Ask Match AI bubble (or `/ask`), click the **Mic** icon to speak a question (auto-submits), and click **Listen** on any reply to hear it read aloud. Gracefully falls back with a toast if unsupported/denied. |
 | **PWA Offline Scorecard** | **Live** | Installable via `manifest.json` (`192x192` & `512x512` icons, `standalone`) and `sw.js` (versioned cache, network-first match API fallback). Toggle Offline in DevTools and reload to see `"You're offline — showing last known score"`. |
 | **Push & In-App Notifications** | **Live** | Click **Notify me on wickets** or enable per-user opt-in toggles in `/profile` (**Wickets**, **Match alerts**, **Prediction results**, **Announcements**) — permission is requested only on click. **Wickets** use real Web Push (`POST /api/push/subscribe`) when `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY` are configured; match start, toss, innings break, match result, prediction points, announcements, and fallback wicket alerts are delivered in-app via the header notification bell (and browser `Notification` while the tab is open) when push keys are not configured. |
-| **G1 Redis Pub/Sub Scaling** | **Ready** | Set `REDIS_URL` in env and `SIMULATOR_ENABLED=true` on 1 leader instance (`false` on followers). `wsManager.ts` fans out WS events across instances via Redis Pub/Sub; when `REDIS_URL` is unset, single-instance mode runs unchanged. |
+| **G1 Redis Pub/Sub Scaling** | **Adapter Ready (Single Instance Live)** | Redis Pub/Sub adapter (`wsManager.ts`) + `SIMULATOR_ENABLED` leader flag are wired. Live Render currently runs as a **single instance** (`REDIS_URL` unset); set `REDIS_URL` on all nodes and `SIMULATOR_ENABLED=true` on 1 leader (`false` on followers) for 2+ instances. |
 
 ---
 
