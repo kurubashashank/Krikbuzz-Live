@@ -119,7 +119,9 @@ export async function listAdminMatches(
     const format = typeof req.query.format === 'string' ? req.query.format : '';
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
 
-    const filter: Record<string, unknown> = includeDeleted ? {} : { isDeleted: { $ne: true } };
+    const filter: Record<string, unknown> = includeDeleted
+      ? { isDeleted: true }
+      : { isDeleted: { $ne: true } };
     if (status && status !== 'all') filter.status = status;
     if (format && format !== 'all') filter.format = format;
     if (q) {
@@ -127,6 +129,8 @@ export async function listAdminMatches(
         { title: { $regex: q, $options: 'i' } },
         { matchId: { $regex: q, $options: 'i' } },
         { venue: { $regex: q, $options: 'i' } },
+        { 'teams.name': { $regex: q, $options: 'i' } },
+        { 'teams.shortName': { $regex: q, $options: 'i' } },
       ];
     }
 

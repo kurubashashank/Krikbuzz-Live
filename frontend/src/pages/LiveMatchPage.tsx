@@ -335,6 +335,7 @@ export const LiveMatchPage: React.FC = () => {
 
         {(() => {
           const selectedTeam = match.teams[scorecardTab];
+          const otherTeam = match.teams[scorecardTab === 0 ? 1 : 0];
           const isCurrentlyBatting = match.battingTeamIndex === scorecardTab;
           const isInnings1TeamInInnings2 =
             match.innings >= 2 &&
@@ -436,7 +437,7 @@ export const LiveMatchPage: React.FC = () => {
               {/* Bowling Table */}
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                  Bowling — {selectedTeam.name}
+                  Bowling — {selectedTeam.name} (vs {otherTeam?.shortName || 'OPP'})
                 </h3>
                 {bowlStats.length === 0 ? (
                   <p className="text-xs text-slate-400 py-2">

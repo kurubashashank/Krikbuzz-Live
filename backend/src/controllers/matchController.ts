@@ -54,6 +54,39 @@ export async function listMatches(_req: Request, res: Response, next: NextFuncti
   }
 }
 
+function parseScoreText(scoreStr?: string): { runs: number; wickets: number } | null {
+  if (!scoreStr || scoreStr.includes('&')) return null;
+  const m = scoreStr.match(/^(\d+)\s*\/\s*(\d+)/);
+  if (!m) return null;
+  return { runs: parseInt(m[1], 10), wickets: parseInt(m[2], 10) };
+}
+
+function reconcileCompletedResultText<
+  T extends {
+    category?: string;
+    team1?: { name?: string; score?: string };
+    team2?: { name?: string; score?: string };
+    resultText?: string;
+  }
+>(item: T): T {
+  if (item.category !== 'completed') return item;
+  const s1 = parseScoreText(item.team1?.score);
+  const s2 = parseScoreText(item.team2?.score);
+  if (!s1 || !s2) return item;
+
+  const t1 = item.team1?.name || 'Team 1';
+  const t2 = item.team2?.name || 'Team 2';
+  let consistentResult = item.resultText || '';
+  if (s1.runs > s2.runs) {
+    consistentResult = `${t1} won by ${s1.runs - s2.runs} run(s)`;
+  } else if (s2.runs > s1.runs) {
+    consistentResult = `${t2} won by ${Math.max(1, 10 - s2.wickets)} wicket(s)`;
+  } else {
+    consistentResult = 'Match Tied';
+  }
+  return { ...item, resultText: consistentResult };
+}
+
 export async function getMatchHistory(
   _req: Request,
   res: Response,
@@ -73,10 +106,13 @@ export async function getMatchHistory(
     const completedRaw = [...seededCompleted, ...cycleCompleted].sort(
       (a, b) => new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime()
     );
-    const completed = completedRaw.map((m) => ({
-      ...m,
-      ...computeMatchAwardsAndStats(m.scorecard, m.playerOfTheMatch),
-    }));
+    const completed = completedRaw.map((raw) => {
+      const m = reconcileCompletedResultText(raw);
+      return {
+        ...m,
+        ...computeMatchAwardsAndStats(m.scorecard, m.playerOfTheMatch),
+      };
+    });
     res.status(200).json({ upcoming, completed });
   } catch (err) {
     next(err);
@@ -94,10 +130,12 @@ export async function getMatchHistoryDetail(
     if (!match) {
       throw new NotFoundError('Match details not found');
     }
+    const normalized =
+      match.category === 'completed' ? reconcileCompletedResultText(match) : match;
     const enriched =
-      match.category === 'completed'
-        ? { ...match, ...computeMatchAwardsAndStats(match.scorecard, match.playerOfTheMatch) }
-        : match;
+      normalized.category === 'completed'
+        ? { ...normalized, ...computeMatchAwardsAndStats(normalized.scorecard, normalized.playerOfTheMatch) }
+        : normalized;
     res.status(200).json({ match: enriched });
   } catch (err) {
     next(err);

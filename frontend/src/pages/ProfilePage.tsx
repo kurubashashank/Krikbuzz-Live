@@ -41,13 +41,14 @@ export const ProfilePage: React.FC = () => {
   const notificationPrefs = useAppStore((s) => s.notificationPrefs);
   const setNotificationPref = useAppStore((s) => s.setNotificationPref);
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ['auth', 'me', user?._id, activeMatchId],
     queryFn: () => apiRequest<MeResponse>(`/api/auth/me?matchId=${encodeURIComponent(activeMatchId)}`),
     enabled: Boolean(user),
     refetchOnMount: 'always',
   });
 
+  const statsLoaded = Boolean(data);
   const displayStats = data?.matchStats || data?.stats;
 
   if (!user) {
@@ -110,7 +111,11 @@ export const ProfilePage: React.FC = () => {
             )}
           </div>
           <div className="mt-2 text-3xl font-extrabold font-mono text-electric-400">
-            {displayStats?.totalPoints ?? 0}
+            {isLoading || !statsLoaded ? (
+              <span className="inline-block h-8 w-16 rounded-lg bg-white/10 animate-pulse" />
+            ) : (
+              displayStats?.totalPoints ?? 0
+            )}
           </div>
         </div>
 
@@ -120,13 +125,19 @@ export const ProfilePage: React.FC = () => {
             Predictions
           </div>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-3xl font-extrabold font-mono text-white">
-              {displayStats?.totalPredictions ?? 0}
-            </span>
-            {(displayStats?.pendingPredictions ?? 0) > 0 && (
-              <span className="text-xs font-semibold text-amber-400">
-                ({displayStats?.pendingPredictions} pending)
-              </span>
+            {isLoading || !statsLoaded ? (
+              <span className="inline-block h-8 w-12 rounded-lg bg-white/10 animate-pulse" />
+            ) : (
+              <>
+                <span className="text-3xl font-extrabold font-mono text-white">
+                  {displayStats?.totalPredictions ?? 0}
+                </span>
+                {(displayStats?.pendingPredictions ?? 0) > 0 && (
+                  <span className="text-xs font-semibold text-amber-400">
+                    ({displayStats?.pendingPredictions} pending)
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -137,7 +148,11 @@ export const ProfilePage: React.FC = () => {
             Exact Hits
           </div>
           <div className="mt-2 text-3xl font-extrabold font-mono text-white">
-            {displayStats?.correctPredictions ?? 0}
+            {isLoading || !statsLoaded ? (
+              <span className="inline-block h-8 w-12 rounded-lg bg-white/10 animate-pulse" />
+            ) : (
+              displayStats?.correctPredictions ?? 0
+            )}
           </div>
         </div>
       </div>

@@ -678,7 +678,8 @@ export const AdminPage: React.FC = () => {
                             onClick={() =>
                               void runAction(async () => {
                                 await apiRequest(`/api/admin/matches/${m.matchId}/restore`, { method: 'POST' });
-                                void refetchMatches();
+                                await queryClient.invalidateQueries({ queryKey: ['admin', 'matches'] });
+                                await refetchMatches();
                               }, 'Match restored!')
                             }
                             className="rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 inline-flex items-center gap-1"
@@ -696,7 +697,8 @@ export const AdminPage: React.FC = () => {
                                   await apiRequest(`/api/admin/matches/${m.matchId}/permanent`, {
                                     method: 'DELETE',
                                   });
-                                  void refetchMatches();
+                                  await queryClient.invalidateQueries({ queryKey: ['admin', 'matches'] });
+                                  await refetchMatches();
                                 },
                               })
                             }

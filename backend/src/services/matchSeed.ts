@@ -716,6 +716,8 @@ export async function ensureDemoMatch(): Promise<IMatch> {
       { title: { $regex: /India vs Australia|England vs South Africa|Karnataka vs Maharashtra/i }, format: 'T20' },
       { format: 'T20', 'team1.score': { $regex: /\(([2-9][1-9]|[3-9]\d)\./ } },
       { format: 'T20', 'team2.score': { $regex: /\(([2-9][1-9]|[3-9]\d)\./ } },
+      { 'team1.score': { $regex: /\/(1[1-9]|[2-9]\d)\b/ } },
+      { 'team2.score': { $regex: /\/(1[1-9]|[2-9]\d)\b/ } },
     ],
   });
 
