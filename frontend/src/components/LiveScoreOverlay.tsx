@@ -56,7 +56,6 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
   }, [match]);
 
   const latestBall = match?.recentBalls?.[match.recentBalls.length - 1];
-  const recentFive = match?.recentBalls?.slice(-5) || [];
 
   const getBallLabel = (b: NonNullable<typeof latestBall>) => {
     if (b.wicket) return 'W';
@@ -65,12 +64,12 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
     return String(b.runs);
   };
 
-  const getBallStyle = (b: NonNullable<typeof latestBall>) => {
-    if (b.wicket) return 'bg-red-500/25 text-red-300 border-red-500/60';
-    if (b.runs === 6) return 'bg-amber-500/25 text-amber-300 border-amber-400/60';
-    if (b.runs === 4) return 'bg-emerald-500/25 text-emerald-300 border-emerald-400/60';
-    if (b.runs > 0) return 'bg-sky-500/20 text-sky-200 border-sky-400/40';
-    return 'bg-white/5 text-slate-300 border-white/15';
+  const getBallTextClass = (b: NonNullable<typeof latestBall>) => {
+    if (b.wicket) return 'text-red-400';
+    if (b.runs === 6) return 'text-amber-300';
+    if (b.runs === 4) return 'text-emerald-300';
+    if (b.runs > 0) return 'text-sky-300';
+    return 'text-slate-300';
   };
 
   return (
@@ -144,36 +143,17 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
               </div>
             </div>
 
-            {/* Live Ball Score Badge Beside the Score (1, 2, 3, 4, 6, 0, W) */}
+            {/* Live Ball Score Text Beside the Score (No box, no previous balls) */}
             {latestBall && (
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <span
-                  aria-label={`Latest ball ${getBallLabel(latestBall)}`}
-                  className={`h-7 min-w-[28px] sm:h-8 sm:min-w-[32px] px-1.5 rounded border flex items-center justify-center font-mono font-black text-xs sm:text-sm ${getBallStyle(
-                    latestBall
-                  )}`}
-                >
-                  {getBallLabel(latestBall)}
-                </span>
-                {recentFive.length > 1 && (
-                  <div className="flex items-center gap-0.5 text-[8px] font-mono font-bold text-slate-400">
-                    {recentFive.slice(0, -1).map((b) => (
-                      <span
-                        key={b.seq}
-                        className={`px-1 rounded ${
-                          b.wicket
-                            ? 'text-red-300'
-                            : b.runs >= 4
-                            ? 'text-emerald-300'
-                            : 'text-slate-400'
-                        }`}
-                      >
-                        {getBallLabel(b)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <span
+                aria-label={`Latest ball ${getBallLabel(latestBall)}`}
+                className={`font-mono font-black text-xl sm:text-2xl tracking-tight shrink-0 ${getBallTextClass(
+                  latestBall
+                )}`}
+                style={{ textShadow: '0 0 12px currentColor' }}
+              >
+                {getBallLabel(latestBall)}
+              </span>
             )}
           </div>
         </div>
@@ -184,6 +164,17 @@ export const LiveScoreOverlay: React.FC<LiveScoreOverlayProps> = ({
         <div className="h-2.5 sm:h-3 w-2 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
         <div className="h-2.5 sm:h-3 w-2 bg-gradient-to-b from-slate-700 to-slate-900 border-x border-slate-600/40 shadow-md" />
       </div>
+
+      {/* Subtle LED Light Spill Casting Downward Onto the Ground */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none -mt-1 h-12 sm:h-16 w-[220px] sm:w-[270px] blur-xl opacity-45"
+        style={{
+          background: `radial-gradient(ellipse at 50% 0%, ${
+            flashKind === 'wicket' ? '#ef444488' : `${primaryColor}70`
+          } 0%, transparent 75%)`,
+        }}
+      />
     </div>
   );
 };

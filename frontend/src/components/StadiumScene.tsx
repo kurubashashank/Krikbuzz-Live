@@ -104,8 +104,8 @@ export const StadiumScene: React.FC<StadiumSceneProps> = ({
         </div>
       )}
 
-      {/* Physical Grandstand LED Scoreboard (Preserved & Untouched) */}
-      <div className="relative z-20 flex-1 flex flex-col justify-start items-center px-3 sm:px-8 lg:px-12 pt-5 sm:pt-8 pointer-events-none">
+      {/* Physical Grandstand LED Scoreboard (Positioned Lower So Light Falls Onto the Ground) */}
+      <div className="relative z-20 flex-1 flex flex-col justify-start items-center px-3 sm:px-8 lg:px-12 pt-11 sm:pt-16 lg:pt-20 pointer-events-none">
         <div className="pointer-events-auto">
           <LiveScoreOverlay
             match={match}
